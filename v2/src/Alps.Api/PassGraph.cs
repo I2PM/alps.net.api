@@ -73,6 +73,22 @@ namespace Alps.Api
         public bool Remove(RdfTerm subject, RdfTerm predicate, RdfTerm obj)
         {
             CheckWritable();
+            return RemoveUnchecked(subject, predicate, obj);
+        }
+
+        /// <summary>The properties of the statements from <paramref name="subject"/> to <paramref name="obj"/>.</summary>
+        internal IEnumerable<RdfTerm> PredicatesBetween(RdfTerm subject, RdfTerm obj)
+        {
+            if (!spo.TryGetValue(subject, out var ps)) yield break;
+            foreach (var entry in ps)
+            {
+                if (entry.Value.Contains(obj)) yield return entry.Key;
+            }
+        }
+
+        /// <summary>Removes a statement even from a read-only graph: for the document, which keeps its inferred graph up to date.</summary>
+        internal bool RemoveUnchecked(RdfTerm subject, RdfTerm predicate, RdfTerm obj)
+        {
             if (!Delete(spo, subject, predicate, obj)) return false;
             Delete(pos, predicate, obj, subject);
             Delete(osp, obj, subject, predicate);

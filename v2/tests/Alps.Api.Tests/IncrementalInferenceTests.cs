@@ -33,8 +33,14 @@ public class IncrementalInferenceTests
             _ = sbd.States; // read between edits, as building code does
         }
         prev!.IsEndState = true;
-        sbd.States[1].Delete(); // a removal: recomputed
+        // removals, each checked against a full recomputation below
+        var states = sbd.States;
+        foreach (var t in sbd.Transitions.Take(50)) t.Target = states[0]; // re-linking: a removal and an addition
+        states[2].IsInitialState = true; // the old initial state loses its type, but stays a state
+        for (var i = 3; i < 200; i += 3) states[i].Delete(); // cascading deletes
+        prev.IsEndState = false;
         sbd.CreateState("After", StateKind.Do);
+        Assert.IsTrue(states[0].HasType(StandardPass.State));
         Assert.IsTrue(watch.ElapsedMilliseconds < 10_000, $"took {watch.ElapsedMilliseconds} ms");
 
         var fresh = Hierarchy.Materialize(doc.RawGraph, Hierarchy.For(doc.RawGraph));

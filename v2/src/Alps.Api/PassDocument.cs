@@ -405,9 +405,27 @@ namespace Alps.Api
         internal void Remove(RdfTerm subject, string predicate, RdfTerm obj)
         {
             NoticeDirectChanges();
-            if (!raw.Remove(subject, RdfTerm.Iri(predicate), obj)) return;
-            if (predicate == Hierarchy.RdfType) views.Remove(subject.Value);
-            Changed(Hierarchy.HierarchyProperties.Contains(predicate));
+            var p = RdfTerm.Iri(predicate);
+            if (!raw.Remove(subject, p, obj)) return;
+            Withdrawn(new List<RdfTriple> { new RdfTriple(subject, p, obj) });
+        }
+
+        /// <summary>
+        /// Every removal of raw statements through the views ends here: the inferences lose what only the removed
+        /// statements entailed (see <c>Hierarchy.Withdraw</c>); hierarchy statements change the hierarchy itself and
+        /// recompute everything.
+        /// </summary>
+        private void Withdrawn(List<RdfTriple> removed)
+        {
+            if (removed.Count == 0) return;
+            if (removed.Any(q => Hierarchy.HierarchyProperties.Contains(q.Predicate.Value)))
+            {
+                Changed(true);
+                return;
+            }
+            if (inferred != null) Hierarchy.Withdraw(removed, raw, hierarchyCache ?? Hierarchy, inferred);
+            foreach (var q in removed) if (q.Predicate.Value == Hierarchy.RdfType) views.Remove(q.Subject.Value);
+            Changed(false, inferred != null);
         }
 
         /// <summary>
@@ -418,18 +436,19 @@ namespace Alps.Api
         {
             var hierarchy = Hierarchy;
             var subject = subjectIri == null ? null : RdfTerm.Iri(subjectIri);
-            var removed = 0;
+            var removed = new List<RdfTriple>();
             foreach (var stated in raw.Predicates())
             {
                 foreach (var e in hierarchy.Entailed(stated.Value))
                 {
                     if (e.Property != prop) continue;
-                    if (!e.Inverse) removed += raw.RemoveAll(subject, stated, obj);
-                    else if (obj == null || !obj.IsLiteral) removed += raw.RemoveAll(obj, stated, subject);
+                    if (!e.Inverse) removed.AddRange(raw.Find(subject, stated, obj));
+                    else if (obj == null || !obj.IsLiteral) removed.AddRange(raw.Find(obj, stated, subject));
                 }
             }
+            foreach (var q in removed) raw.Remove(q);
             // nothing removed (such as clearing the source of a new transition): the inferences stay valid
-            if (removed > 0) Changed(false);
+            Withdrawn(removed);
         }
 
         internal string NewIri(string id)
@@ -505,13 +524,17 @@ namespace Alps.Api
                     }
                 }
             }
+            NoticeDirectChanges();
+            var removed = new List<RdfTriple>();
             foreach (var iri in order)
             {
                 var node = RdfTerm.Iri(iri);
-                raw.RemoveAll(node, null, null);
-                raw.RemoveAll(null, null, node);
+                removed.AddRange(raw.Find(node, null, null));
+                removed.AddRange(raw.Find(null, null, node));
+                views.Remove(iri);
             }
-            Changed(true);
+            foreach (var q in removed) raw.Remove(q);
+            Withdrawn(removed);
         }
 
         /// <summary>

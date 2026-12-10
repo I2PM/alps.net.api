@@ -130,22 +130,74 @@ namespace Alps.Api.Internal
         /// </summary>
         public static void InferFrom(RdfTriple q, Hierarchy hierarchy, PassGraph inferred)
         {
-            inferred.AddUnchecked(q.Subject, q.Predicate, q.Object);
+            foreach (var c in Conclusions(q, hierarchy)) inferred.AddUnchecked(c.Subject, c.Predicate, c.Object);
+        }
+
+        /// <summary>A statement and everything it entails by itself (the statement included).</summary>
+        public static List<RdfTriple> Conclusions(RdfTriple q, Hierarchy hierarchy)
+        {
+            var result = new List<RdfTriple> { q };
             var p = q.Predicate.Value;
             if (p == RdfType)
             {
                 if (q.Object.IsIri)
                 {
                     var type = RdfTerm.Iri(RdfType);
-                    foreach (var sup in hierarchy.SuperClassesOf(q.Object.Value)) inferred.AddUnchecked(q.Subject, type, RdfTerm.Iri(sup));
+                    foreach (var sup in hierarchy.SuperClassesOf(q.Object.Value)) result.Add(new RdfTriple(q.Subject, type, RdfTerm.Iri(sup)));
                 }
-                return;
+                return result;
             }
             foreach (var e in hierarchy.Entailed(p))
             {
-                if (!e.Inverse) inferred.AddUnchecked(q.Subject, RdfTerm.Iri(e.Property), q.Object);
-                else if (!q.Object.IsLiteral) inferred.AddUnchecked(q.Object, RdfTerm.Iri(e.Property), q.Subject);
+                if (!e.Inverse) result.Add(new RdfTriple(q.Subject, RdfTerm.Iri(e.Property), q.Object));
+                else if (!q.Object.IsLiteral) result.Add(new RdfTriple(q.Object, RdfTerm.Iri(e.Property), q.Subject));
             }
+            return result;
+        }
+
+        /// <summary>
+        /// Takes statements that were removed from the document out of an inferred graph (also a read-only one), with
+        /// what they entailed, but keeps every conclusion that a remaining statement still entails (a receive state
+        /// that stops being the initial state is still a state). As each conclusion follows from a single statement,
+        /// the statements that could still support it are few and found by index: the other types of the same element,
+        /// or the links stated between the same two elements in either direction. <paramref name="raw"/> is the
+        /// document after the removal. Not for hierarchy statements.
+        /// </summary>
+        public static void Withdraw(IEnumerable<RdfTriple> removed, PassGraph raw, Hierarchy hierarchy, PassGraph inferred)
+        {
+            foreach (var q in removed)
+            {
+                foreach (var c in Conclusions(q, hierarchy))
+                {
+                    if (!Supported(c, raw, hierarchy)) inferred.RemoveUnchecked(c.Subject, c.Predicate, c.Object);
+                }
+            }
+        }
+
+        /// <summary>Whether a statement of the document entails <paramref name="c"/>.</summary>
+        private static bool Supported(RdfTriple c, PassGraph raw, Hierarchy hierarchy)
+        {
+            if (c.Predicate.Value == RdfType)
+            {
+                if (!c.Object.IsIri) return raw.Contains(c);
+                foreach (var type in raw.Objects(c.Subject, c.Predicate))
+                {
+                    if (type.IsIri && hierarchy.IsSubClassOf(type.Value, c.Object.Value)) return true;
+                }
+                return false;
+            }
+            // the links the document states between the two elements (usually one or two), in either direction
+            var p = c.Predicate.Value;
+            foreach (var q in raw.PredicatesBetween(c.Subject, c.Object))
+            {
+                foreach (var e in hierarchy.Entailed(q.Value)) if (!e.Inverse && e.Property == p) return true;
+            }
+            if (c.Object.IsLiteral) return false;
+            foreach (var q in raw.PredicatesBetween(c.Object, c.Subject))
+            {
+                foreach (var e in hierarchy.Entailed(q.Value)) if (e.Inverse && e.Property == p) return true;
+            }
+            return false;
         }
 
         /// <summary>
