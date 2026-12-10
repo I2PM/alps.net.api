@@ -1,0 +1,253 @@
+# SHACL shapes for PASS models (Standard PASS 1.1.0 and ALPS 0.9.0), used by alps.java.api for the STRUCTURE
+# checks of validation.
+#
+# The shapes follow the restrictions of the ontologies, but read them strictly (closed world): a missing value is
+# missing, and two values are two. Shapes are meant to run on the model with the ontologies' inferences added
+# (class and property hierarchies and inverse properties), so a link counts whichever direction it is stated in.
+# Without inference, run them on a file saved with links in both directions (the library's default).
+#
+# Each shape is one rule. Its local name is the rule's ID, as reported and as used to disable the rule.
+# Severities: sh:Violation breaks a rule of PASS/ALPS, sh:Warning is probably a mistake or an incomplete model,
+# sh:Info is unusual but may be intended.
+
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix pass: <http://www.i2pm.net/standard-pass-ont#> .
+@prefix alps: <http://www.imi.kit.edu/abstract-pass-ont#> .
+@prefix pv:   <http://www.i2pm.net/alps-java-api/validation#> .
+
+# ------------------------------------------------------------------ all elements
+
+pv:element-id a sh:PropertyShape ;
+    sh:targetClass pass:PASSProcessModelElement ;
+    sh:path pass:hasModelComponentID ;
+    sh:maxCount 1 ;
+    sh:severity sh:Violation ;
+    sh:message "An element has at most one model component ID" .
+
+# ------------------------------------------------------------------ transitions
+
+pv:transition-source a sh:PropertyShape ;
+    sh:targetClass pass:Transition ;
+    sh:path pass:hasSourceState ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:State ;
+    sh:severity sh:Violation ;
+    sh:message "A transition needs exactly one source state" .
+
+pv:transition-target a sh:PropertyShape ;
+    sh:targetClass pass:Transition ;
+    sh:path pass:hasTargetState ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:State ;
+    sh:severity sh:Violation ;
+    sh:message "A transition needs exactly one target state" .
+
+pv:transition-condition a sh:PropertyShape ;
+    sh:targetClass pass:Transition ;
+    sh:path pass:hasTransitionCondition ;
+    sh:maxCount 1 ; sh:class pass:TransitionCondition ;
+    sh:severity sh:Violation ;
+    sh:message "A transition has at most one transition condition" .
+
+pv:send-transition-condition a sh:PropertyShape ;
+    sh:targetClass pass:SendTransition ;
+    sh:path pass:hasTransitionCondition ;
+    sh:qualifiedValueShape [ sh:class pass:SendTransitionCondition ] ;
+    sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ;
+    sh:severity sh:Violation ;
+    sh:message "A send transition needs a send transition condition (naming the message and receiver)" .
+
+pv:receive-transition-condition a sh:PropertyShape ;
+    sh:targetClass pass:ReceiveTransition ;
+    sh:path pass:hasTransitionCondition ;
+    sh:qualifiedValueShape [ sh:class pass:ReceiveTransitionCondition ] ;
+    sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ;
+    sh:severity sh:Violation ;
+    sh:message "A receive transition needs a receive transition condition (naming the message and sender)" .
+
+pv:send-transition-source a sh:PropertyShape ;
+    sh:targetClass pass:SendTransition ;
+    sh:path pass:hasSourceState ;
+    sh:class pass:SendState ;
+    sh:severity sh:Violation ;
+    sh:message "A send transition must start at a send state" .
+
+pv:receive-transition-source a sh:PropertyShape ;
+    sh:targetClass pass:ReceiveTransition ;
+    sh:path pass:hasSourceState ;
+    sh:class pass:ReceiveState ;
+    sh:severity sh:Violation ;
+    sh:message "A receive transition must start at a receive state" .
+
+pv:sending-failed-source a sh:PropertyShape ;
+    sh:targetClass pass:SendingFailedTransition ;
+    sh:path pass:hasSourceState ;
+    sh:class pass:SendState ;
+    sh:severity sh:Violation ;
+    sh:message "A sending-failed transition must start at a send state" .
+
+# ------------------------------------------------------------------ transition conditions
+
+pv:send-condition-message a sh:PropertyShape ;
+    sh:targetClass pass:SendTransitionCondition ;
+    sh:path pass:requiresSendingOfMessage ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:MessageSpecification ;
+    sh:severity sh:Violation ;
+    sh:message "A send condition needs exactly one message to send" .
+
+pv:send-condition-receiver a sh:PropertyShape ;
+    sh:targetClass pass:SendTransitionCondition ;
+    sh:path pass:requiresMessageSentTo ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:Subject ;
+    sh:severity sh:Warning ;
+    sh:message "A send condition should name exactly one receiver" .
+
+pv:receive-condition-message a sh:PropertyShape ;
+    sh:targetClass pass:ReceiveTransitionCondition ;
+    sh:path pass:requiresReceptionOfMessage ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:MessageSpecification ;
+    sh:severity sh:Violation ;
+    sh:message "A receive condition needs exactly one message to receive" .
+
+pv:receive-condition-sender a sh:PropertyShape ;
+    sh:targetClass pass:ReceiveTransitionCondition ;
+    sh:path pass:requiresMessageSentFrom ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:Subject ;
+    sh:severity sh:Warning ;
+    sh:message "A receive condition should name exactly one sender" .
+
+pv:condition-message-exchange a sh:PropertyShape ;
+    sh:targetClass pass:MessageExchangeCondition ;
+    sh:path pass:requiresPerformedMessageExchange ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:MessageExchange ;
+    sh:severity sh:Info ;
+    sh:message "A send or receive condition should refer to exactly one message exchange" .
+
+# ------------------------------------------------------------------ behaviors and states
+
+# A behavior with states but without an initial state is reported by the BEHAVIOR checks
+# (behavior-without-initial-state): behaviors without any states, as in abstract models, need none.
+pv:behavior-initial-state a sh:PropertyShape ;
+    sh:targetClass pass:SubjectBehavior ;
+    sh:path pass:hasInitialState ;
+    sh:maxCount 1 ; sh:class pass:State ;
+    sh:severity sh:Violation ;
+    sh:message "A behavior has at most one initial state" .
+
+pv:behavior-priority a sh:PropertyShape ;
+    sh:targetClass pass:SubjectBehavior ;
+    sh:path pass:hasPriorityNumber ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:severity sh:Info ;
+    sh:message "A behavior should have exactly one priority number" .
+
+pv:state-function-specification a sh:PropertyShape ;
+    sh:targetClass pass:State ;
+    sh:path pass:hasFunctionSpecification ;
+    sh:maxCount 1 ;
+    sh:severity sh:Violation ;
+    sh:message "A state has at most one function specification" .
+
+pv:macro-state-behavior a sh:PropertyShape ;
+    sh:targetClass pass:MacroState ;
+    sh:path pass:referencesMacroBehavior ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:MacroBehavior ;
+    sh:severity sh:Violation ;
+    sh:message "A macro state needs exactly one macro behavior" .
+
+pv:state-reference-target a sh:PropertyShape ;
+    sh:targetClass pass:StateReference ;
+    sh:path pass:references ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:State ;
+    sh:severity sh:Violation ;
+    sh:message "A state reference needs exactly one referenced state" .
+
+pv:choice-segment-paths a sh:PropertyShape ;
+    sh:targetClass pass:ChoiceSegment ;
+    sh:path pass:contains ;
+    sh:qualifiedValueShape [ sh:class pass:ChoiceSegmentPath ] ;
+    sh:qualifiedMinCount 2 ;
+    sh:severity sh:Warning ;
+    sh:message "A choice segment should contain at least two choice segment paths" .
+
+# ------------------------------------------------------------------ messages
+
+pv:exchange-message-type a sh:PropertyShape ;
+    sh:targetClass pass:MessageExchange ;
+    sh:path pass:hasMessageType ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:MessageSpecification ;
+    sh:severity sh:Violation ;
+    sh:message "A message exchange needs exactly one message type" .
+
+pv:exchange-sender a sh:PropertyShape ;
+    sh:targetClass pass:MessageExchange ;
+    sh:path pass:hasSender ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:Subject ;
+    sh:severity sh:Violation ;
+    sh:message "A message exchange needs exactly one sender" .
+
+pv:exchange-receiver a sh:PropertyShape ;
+    sh:targetClass pass:MessageExchange ;
+    sh:path pass:hasReceiver ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:Subject ;
+    sh:severity sh:Violation ;
+    sh:message "A message exchange needs exactly one receiver" .
+
+pv:message-payload a sh:PropertyShape ;
+    sh:targetClass pass:MessageSpecification ;
+    sh:path pass:containsPayloadDescription ;
+    sh:maxCount 1 ;
+    sh:severity sh:Violation ;
+    sh:message "A message specification has at most one payload description" .
+
+# ------------------------------------------------------------------ subjects
+
+pv:interface-subject-behavior a sh:PropertyShape ;
+    sh:targetClass pass:InterfaceSubject ;
+    sh:path pass:containsBehavior ;
+    sh:maxCount 0 ;
+    sh:severity sh:Violation ;
+    sh:message "An interface subject has no behavior of its own" .
+
+pv:interface-subject-reference a sh:PropertyShape ;
+    sh:targetClass pass:InterfaceSubject ;
+    sh:path pass:references ;
+    sh:maxCount 1 ; sh:class pass:FullySpecifiedSubject ;
+    sh:severity sh:Violation ;
+    sh:message "An interface subject references at most one fully specified subject" .
+
+pv:multi-subject-instances a sh:PropertyShape ;
+    sh:targetClass pass:MultiSubject ;
+    sh:path pass:hasMaximumSubjectInstanceRestriction ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:severity sh:Warning ;
+    sh:message "A multi subject should state its maximum number of instances" .
+
+pv:subject-instances a sh:PropertyShape ;
+    sh:targetClass pass:Subject ;
+    sh:path pass:hasMaximumSubjectInstanceRestriction ;
+    sh:maxCount 1 ;
+    sh:severity sh:Violation ;
+    sh:message "A subject has at most one maximum number of instances" .
+
+pv:subject-extension-base a sh:PropertyShape ;
+    sh:targetClass alps:SubjectExtension ;
+    sh:path alps:extends ;
+    sh:minCount 1 ; sh:maxCount 1 ; sh:class pass:Subject ;
+    sh:severity sh:Violation ;
+    sh:message "A subject extension extends exactly one subject" .
+
+# ------------------------------------------------------------------ layers
+
+pv:layer-priority a sh:PropertyShape ;
+    sh:targetClass alps:ModelLayer ;
+    sh:path pass:hasPriorityNumber ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:severity sh:Warning ;
+    sh:message "A model layer should have exactly one priority number" .
+
+pv:layer-extends a sh:PropertyShape ;
+    sh:targetClass alps:ModelLayer ;
+    sh:path alps:extends ;
+    sh:maxCount 1 ; sh:class alps:ModelLayer ;
+    sh:severity sh:Violation ;
+    sh:message "A model layer extends at most one other layer" .

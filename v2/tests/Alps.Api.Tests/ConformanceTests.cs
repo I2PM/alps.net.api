@@ -1,0 +1,90 @@
+// The conformance suite (alps.conformance): every model reads as the reference says, and every editing scenario
+// writes exactly the expected statements. The suite is found through ALPS_CONFORMANCE, else next to this repository.
+// Files for features this library does not have yet (validation, snapshots, SiSi) are not compared yet.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Alps.Api.Tests;
+
+[TestClass]
+public class ConformanceTests
+{
+    public static IEnumerable<object[]> Models()
+    {
+        var suite = Conformance.Suite;
+        if (suite == null) yield break;
+        var root = Path.Combine(suite, "models");
+        foreach (var model in Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+                     .Select(f => f.Substring(root.Length + 1).Replace('\\', '/')).OrderBy(f => f, StringComparer.Ordinal))
+        {
+            yield return new object[] { model };
+        }
+    }
+
+    public static IEnumerable<object[]> Scenarios()
+    {
+        var suite = Conformance.Suite;
+        if (suite == null) yield break;
+        foreach (var name in Directory.GetFiles(Path.Combine(suite, "scenarios"), "*.json")
+                     .Select(f => Path.GetFileNameWithoutExtension(f)).OrderBy(f => f, StringComparer.Ordinal))
+        {
+            yield return new object[] { name };
+        }
+    }
+
+    public static string DisplayName(MethodInfo method, object[] data) => $"{method.Name} {data[0]}";
+
+    [TestMethod]
+    public void SuiteIsFound()
+    {
+        if (Conformance.Suite == null) Assert.Inconclusive("alps.conformance not found (set ALPS_CONFORMANCE)");
+    }
+
+    [DataTestMethod]
+    [DynamicData(nameof(Models), DynamicDataSourceType.Method, DynamicDataDisplayName = nameof(DisplayName))]
+    public void Model(string model)
+    {
+        var suite = Conformance.Suite!;
+        foreach (var file in Conformance.ModelFiles(Path.Combine(suite, "models", model)))
+        {
+            var expected = File.ReadAllText(Path.Combine(suite, "expected", model, file.Key));
+            Assertions.SameText(expected, file.Value, $"{model}: {file.Key}");
+        }
+    }
+
+    [DataTestMethod]
+    [DynamicData(nameof(Scenarios), DynamicDataSourceType.Method, DynamicDataDisplayName = nameof(DisplayName))]
+    public void Scenario(string scenario)
+    {
+        var suite = Conformance.Suite!;
+        var doc = Conformance.RunScenario(suite, Path.Combine(suite, "scenarios", scenario + ".json"));
+        foreach (var (links, suffix) in new[] { (Links.AsStated, "as-stated"), (Links.BothDirections, "both-directions") })
+        {
+            var expected = Conformance.Statements(File.ReadAllText(Path.Combine(suite, "expected", "scenarios", $"{scenario}.{suffix}.nt")));
+            var actual = Conformance.Statements(doc.Serialize(RdfFormat.NTriples, links));
+            var notExpected = actual.Where(s => !expected.Contains(s)).OrderBy(s => s, StringComparer.Ordinal).ToList();
+            var missing = expected.Where(s => !actual.Contains(s)).OrderBy(s => s, StringComparer.Ordinal).ToList();
+            Assert.AreEqual(0, notExpected.Count, $"{scenario}.{suffix}: not expected:\n{string.Join("\n", notExpected)}");
+            Assert.AreEqual(0, missing.Count, $"{scenario}.{suffix}: missing:\n{string.Join("\n", missing)}");
+        }
+    }
+}
+
+public static class Assertions
+{
+    /// <summary>Byte-for-byte equality of two texts; the message shows the first differing line.</summary>
+    public static void SameText(string expected, string actual, string what)
+    {
+        if (string.Equals(expected, actual, StringComparison.Ordinal)) return;
+        var e = expected.Split('\n');
+        var a = actual.Split('\n');
+        var i = 0;
+        while (i < e.Length && i < a.Length && e[i] == a[i]) i++;
+        Assert.Fail($"{what} differs at line {i + 1}:\n  expected: {(i < e.Length ? e[i] : "<end>")}\n  actual:   {(i < a.Length ? a[i] : "<end>")}");
+    }
+}

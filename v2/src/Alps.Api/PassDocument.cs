@@ -1,0 +1,452 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using Alps.Api.Generated;
+using Alps.Api.Internal;
+using Microsoft.Extensions.Logging;
+
+namespace Alps.Api
+{
+    /// <summary>
+    /// A PASS document: an RDF graph holding process models and their elements.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="RawGraph"/> holds exactly the document's statements; <see cref="Graph"/> adds what they entail over
+    /// the bundled ontologies (class and property hierarchies, inverse properties). Element views read
+    /// <see cref="Graph"/>; changes go to <see cref="RawGraph"/>, and <see cref="Graph"/> follows them. A document is
+    /// not thread-safe: use it from one thread at a time.
+    /// </remarks>
+    public sealed class PassDocument
+    {
+        private const string Owl = "http://www.w3.org/2002/07/owl#";
+        private const string DefaultBase = "urn:alps:document";
+        private static readonly RdfTerm Type = RdfTerm.Iri(Hierarchy.RdfType);
+        private static readonly RdfTerm ElementClass = RdfTerm.Iri(StandardPass.PASSProcessModelElement);
+        private static readonly RdfTerm IdProperty = RdfTerm.Iri(StandardPass.hasModelComponentID);
+
+        private readonly PassGraph raw;
+        private readonly Dictionary<string, PassElement> views = new Dictionary<string, PassElement>(StringComparer.Ordinal);
+        private readonly List<KeyValuePair<string, string>> prefixes;
+        private PassGraph? inferred;
+        private long inferredVersion = -1;
+        private Hierarchy? hierarchyCache;
+        /// <summary>The raw graph's version after the last change through the views, to notice direct edits.</summary>
+        private long knownVersion;
+
+        private PassDocument(PassGraph raw, string baseIri, IReadOnlyList<LoadIssue>? loadIssues = null,
+            IEnumerable<KeyValuePair<string, string>>? extraPrefixes = null)
+        {
+            this.raw = raw;
+            BaseIri = baseIri;
+            LoadIssues = loadIssues ?? Array.Empty<LoadIssue>();
+            prefixes = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("pass", StandardPass.NS),
+                new KeyValuePair<string, string>("alps", Alps.NS),
+                new KeyValuePair<string, string>("owl", Owl),
+            };
+            if (extraPrefixes != null) prefixes.AddRange(extraPrefixes);
+            knownVersion = raw.Version;
+        }
+
+        /// <summary>The document's IRI: the first declared owl:Ontology, else the base IRI it was loaded with.</summary>
+        public string BaseIri { get; }
+
+        /// <summary>What loading found (repaired IRIs, invalid literals), in the order of the other libraries.</summary>
+        public IReadOnlyList<LoadIssue> LoadIssues { get; }
+
+        // ---------------------------------------------------------------- creating and loading
+
+        /// <summary>An empty document whose new elements get IRIs <c>&lt;base&gt;#&lt;id&gt;</c>. It declares the two ontologies as imports.</summary>
+        public static PassDocument Create(string baseIri)
+        {
+            var b = baseIri.EndsWith("#", StringComparison.Ordinal) ? baseIri.Substring(0, baseIri.Length - 1) : baseIri;
+            var raw = new PassGraph();
+            raw.Add(RdfTerm.Iri(b), Type, RdfTerm.Iri(Owl + "Ontology"));
+            foreach (var imported in Schema.OntologyIris) raw.Add(RdfTerm.Iri(b), RdfTerm.Iri(Owl + "imports"), RdfTerm.Iri(imported));
+            return new PassDocument(raw, b, null, new[] { new KeyValuePair<string, string>("", b + "#") });
+        }
+
+        /// <summary>
+        /// Loads a document from a file. The format is taken from the content and the file name; relative IRIs are
+        /// resolved against the file's URL.
+        /// </summary>
+        /// <exception cref="UnreadableDocumentException">The file is not a readable RDF document.</exception>
+        /// <exception cref="InvalidIriException">In strict mode: the document has invalid IRIs.</exception>
+        public static PassDocument Load(string path, LoadOptions? options = null)
+        {
+            var data = File.ReadAllBytes(path);
+            var full = Path.GetFullPath(path);
+            var parse = new ParseOptions
+            {
+                Name = Path.GetFileName(path),
+                BaseIri = new Uri(full).AbsoluteUri,
+                IriHandling = options?.IriHandling ?? IriHandling.Repair,
+                OnIssue = options?.OnIssue,
+            };
+            return Parse(data, parse);
+        }
+
+        /// <summary>
+        /// Parses a document from bytes (RDF/XML in the encoding its XML declaration names, other formats as UTF-8).
+        /// See <see cref="Parse(string, ParseOptions?)"/>.
+        /// </summary>
+        public static PassDocument Parse(byte[] data, ParseOptions? options = null) => Parse(data, null, options ?? new ParseOptions());
+
+        /// <summary>
+        /// Parses a document from text. Without a format, it is taken from the content (and the name, if given):
+        /// Turtle and N-Triples by name, RDF/XML and JSON-LD by content, so an .owl file that Protégé saved as JSON-LD
+        /// is read correctly. Invalid IRIs are repaired and reported (<see cref="LoadIssues"/>), or refused with
+        /// <see cref="IriHandling.Strict"/>.
+        /// </summary>
+        /// <exception cref="UnreadableDocumentException">The text is not a readable RDF document.</exception>
+        /// <exception cref="InvalidIriException">In strict mode: the document has invalid IRIs.</exception>
+        public static PassDocument Parse(string text, ParseOptions? options = null) => Parse(null, text, options ?? new ParseOptions());
+
+        private static PassDocument Parse(byte[]? data, string? textData, ParseOptions options)
+        {
+            var name = options.Name ?? "";
+            var baseIri = options.BaseIri ?? DefaultBase;
+            var text = textData ?? IriRepair.DecodeUtf8(data!);
+            var format = options.Format ?? RdfParsers.DetectFormat(text, RdfFormats.FromFileName(name));
+            if (format == null) throw new UnreadableDocumentException($"Unknown RDF format: {(name.Length > 0 ? name : "(text)")}");
+            var formatName = format.Value.ToConstantName();
+            var repair = options.IriHandling == IriHandling.Repair;
+            ScanResult? scan = null;
+            try
+            {
+                if (format == RdfFormat.RdfXml) scan = IriRepair.ScanRdfXml(textData ?? IriRepair.Decode(data!), repair);
+                else if (format == RdfFormat.JsonLd) scan = IriRepair.ScanJsonLd(Internal.Text.StartsWithBom(text) ? text.Substring(1) : text, repair);
+            }
+            catch (Exception e) when (e is not UnreadableDocumentException)
+            {
+                throw new UnreadableDocumentException($"Not a readable {formatName} document: {name}: {e.Message}", e);
+            }
+            var issues = new List<LoadIssue>(scan?.Issues ?? new List<LoadIssue>());
+            if (!repair && issues.Count > 0) throw new InvalidIriException(issues);
+            var source = format == RdfFormat.RdfXml ? IriRepair.ExpandInternalEntities(scan!.Text) : scan?.Text ?? text;
+            if (format == RdfFormat.RdfXml) RequireQualifiedRoot(source, name);
+            List<RdfTriple> triples;
+            try
+            {
+                triples = RdfParsers.Parse(source, format.Value, baseIri);
+            }
+            catch (Exception e) when (e is not UnreadableDocumentException)
+            {
+                throw new UnreadableDocumentException($"Not a readable {formatName} document: {name}: {e.Message}", e);
+            }
+            var raw = new PassGraph(triples);
+            issues.AddRange(LiteralCheck.Check(raw.Triples, source));
+            foreach (var issue in issues) options.OnIssue?.Invoke(issue);
+            if (issues.Count > 0)
+            {
+                AlpsLogging.Logger(typeof(PassDocument)).LogWarning("Loaded {Name} with {Count} issue(s); first: {First}",
+                    name.Length > 0 ? name : "a document", issues.Count, issues[0].Message);
+            }
+            var declared = raw.Subjects(Type, RdfTerm.Iri(Owl + "Ontology")).Where(s => s.IsIri).Select(s => s.Value)
+                .OrderBy(s => s, StringComparer.Ordinal).ToList();
+            return new PassDocument(raw, declared.Count > 0 ? declared[0] : baseIri, issues);
+        }
+
+        // ---------------------------------------------------------------- reading
+
+        /// <summary>
+        /// The document's own statements, without inferences. Change it preferably through the element views; direct
+        /// changes are noticed (the inferred graph and the views follow them).
+        /// </summary>
+        public PassGraph RawGraph => raw;
+
+        /// <summary>The document's statements plus inferences over the bundled ontologies (read only).</summary>
+        public PassGraph Graph
+        {
+            get
+            {
+                if (inferred == null || inferredVersion != raw.Version)
+                {
+                    if (raw.Version != knownVersion)
+                    {
+                        // changed directly in the raw graph: types may have changed, too
+                        views.Clear();
+                        knownVersion = raw.Version;
+                    }
+                    hierarchyCache = Hierarchy.For(raw);
+                    inferred = Hierarchy.Materialize(raw, hierarchyCache);
+                    inferredVersion = raw.Version;
+                }
+                return inferred;
+            }
+        }
+
+        internal Hierarchy Hierarchy
+        {
+            get
+            {
+                _ = Graph;
+                return hierarchyCache!;
+            }
+        }
+
+        /// <summary>
+        /// A number that grows with every change of the document's statements; equal numbers mean an unchanged
+        /// document. Changes made directly in <see cref="RawGraph"/> count too.
+        /// </summary>
+        public long Revision => raw.Version;
+
+        /// <summary>The process models of the document, sorted by IRI.</summary>
+        public IReadOnlyList<ProcessModel> ProcessModels => Elements<ProcessModel>();
+
+        /// <summary>All PASS elements described in this document, sorted by IRI.</summary>
+        public IReadOnlyList<PassElement> Elements() => Elements<PassElement>();
+
+        /// <summary>All PASS elements of a kind described in this document, e.g. <c>Elements&lt;Subject&gt;()</c>, sorted by IRI.</summary>
+        public IReadOnlyList<T> Elements<T>() where T : PassElement
+        {
+            var result = new List<T>();
+            foreach (var node in Graph.Subjects(Type, ElementClass))
+            {
+                if (!node.IsIri || raw.CountMatches(node, null, null) == 0) continue;
+                if (View(node.Value) is T view) result.Add(view);
+            }
+            result.Sort((a, b) => string.CompareOrdinal(a.Iri, b.Iri));
+            return result;
+        }
+
+        /// <summary>The element with this IRI, if the document has a PASS element there.</summary>
+        public PassElement? Element(string iri) =>
+            Graph.Contains(RdfTerm.Iri(iri), Type, ElementClass) ? View(iri) : null;
+
+        /// <summary>The element whose hasModelComponentID equals the id; with several, the one with the smallest IRI.</summary>
+        public PassElement? ElementById(string id)
+        {
+            string? best = null;
+            foreach (var q in raw.Find(null, IdProperty, null))
+            {
+                if (!q.Subject.IsIri || !q.Object.IsLiteral || q.Object.Value != id) continue;
+                if (best == null || string.CompareOrdinal(q.Subject.Value, best) < 0) best = q.Subject.Value;
+            }
+            return best == null ? null : View(best);
+        }
+
+        /// <summary>The label of any resource, e.g. a class the model defines (rdfs:label, else hasModelComponentLabel).</summary>
+        public string? LabelOf(string iri)
+        {
+            foreach (var p in new[] { "http://www.w3.org/2000/01/rdf-schema#label", StandardPass.hasModelComponentLabel })
+            {
+                var labels = raw.Objects(RdfTerm.Iri(iri), RdfTerm.Iri(p)).Where(o => o.IsLiteral).Select(o => o.Value)
+                    .OrderBy(v => v, StringComparer.Ordinal).ToList();
+                if (labels.Count > 0) return labels[0];
+            }
+            return null;
+        }
+
+        // ---------------------------------------------------------------- editing
+
+        /// <summary>Adds a new, empty process model. New elements get the IRI <c>&lt;base IRI&gt;#&lt;id&gt;</c>.</summary>
+        public ProcessModel CreateProcessModel(string id) => (ProcessModel)CreateElement(id, StandardPass.PASSProcessModel);
+
+        // ---------------------------------------------------------------- saving
+
+        /// <summary>
+        /// The document in a format. By default links are written in both directions (see <see cref="Api.Links"/>);
+        /// <see cref="Links.AsStated"/> writes exactly the document's statements.
+        /// </summary>
+        public string Serialize(RdfFormat format, Links links = Links.BothDirections)
+        {
+            var graph = links == Links.BothDirections ? Hierarchy.WithInverseLinks(raw, Hierarchy) : raw;
+            return RdfWriters.Write(graph, format, prefixes);
+        }
+
+        /// <summary>
+        /// Saves the document as UTF-8. The format defaults to the one the file name suggests; links are written in
+        /// both directions unless <see cref="SaveOptions.Links"/> is <see cref="Links.AsStated"/>. The text is produced
+        /// first, so a failure leaves an existing file intact.
+        /// </summary>
+        public void Save(string path, SaveOptions? options = null)
+        {
+            var format = options?.Format ?? RdfFormats.FromFileName(path)
+                ?? throw new ArgumentException($"Cannot tell the format from the file name: {path}", nameof(path));
+            var text = Serialize(format, options?.Links ?? Links.BothDirections);
+            File.WriteAllText(path, text, new UTF8Encoding(false));
+        }
+
+        // ---------------------------------------------------------------- internals for the views
+
+        internal PassElement View(string iri)
+        {
+            _ = Graph; // brings the views up to date with direct edits
+            if (!views.TryGetValue(iri, out var view)) views[iri] = view = SelectView(iri)(this, iri);
+            return view;
+        }
+
+        private Func<PassDocument, string, PassElement> SelectView(string iri)
+        {
+            var graph = Graph;
+            var node = RdfTerm.Iri(iri);
+            var matching = PassElement.ViewTypes.Where(v => graph.Contains(node, Type, RdfTerm.Iri(v.Type))).ToList();
+            foreach (var (type, create) in matching)
+            {
+                if (!matching.Any(o => o.Type != type && Hierarchy.IsSubClassOf(o.Type, type))) return create;
+            }
+            return (d, i) => new PassElement(d, i);
+        }
+
+        /// <summary>Every change of the raw statements through the views ends here.</summary>
+        private void Changed(bool typesChanged)
+        {
+            inferred = null;
+            knownVersion = raw.Version;
+            if (typesChanged) views.Clear();
+        }
+
+        internal void Add(RdfTerm subject, string predicate, RdfTerm obj)
+        {
+            raw.Add(subject, RdfTerm.Iri(predicate), obj);
+            Changed(predicate == Hierarchy.RdfType || Hierarchy.HierarchyProperties.Contains(predicate));
+        }
+
+        internal void Remove(RdfTerm subject, string predicate, RdfTerm obj)
+        {
+            raw.Remove(subject, RdfTerm.Iri(predicate), obj);
+            Changed(predicate == Hierarchy.RdfType);
+        }
+
+        /// <summary>
+        /// Removes <c>subject prop object</c> (null: any) in every form the document states it: directly, with a
+        /// sub-property, or in the inverse direction. Otherwise the inference would bring it back.
+        /// </summary>
+        internal void RemoveLinks(string? subjectIri, string prop, RdfTerm? obj)
+        {
+            var hierarchy = Hierarchy;
+            var subject = subjectIri == null ? null : RdfTerm.Iri(subjectIri);
+            foreach (var stated in raw.Predicates())
+            {
+                foreach (var e in hierarchy.Entailed(stated.Value))
+                {
+                    if (e.Property != prop) continue;
+                    if (!e.Inverse) raw.RemoveAll(subject, stated, obj);
+                    else if (obj == null || !obj.IsLiteral) raw.RemoveAll(obj, stated, subject);
+                }
+            }
+            Changed(false);
+        }
+
+        internal string NewIri(string id)
+        {
+            var local = new StringBuilder();
+            for (var i = 0; i < id.Length; i++)
+            {
+                var category = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(id, i);
+                var pair = char.IsHighSurrogate(id[i]) && i + 1 < id.Length && char.IsLowSurrogate(id[i + 1]);
+                var ok = id[i] == '_' || id[i] == '.' || id[i] == '-' || IsLetterOrNumber(category);
+                if (ok) local.Append(id, i, pair ? 2 : 1);
+                else local.Append('_');
+                if (pair) i++;
+            }
+            var b = BaseIri.EndsWith("#", StringComparison.Ordinal) || BaseIri.EndsWith("/", StringComparison.Ordinal) ? BaseIri : BaseIri + "#";
+            return b + local;
+        }
+
+        private static bool IsLetterOrNumber(System.Globalization.UnicodeCategory c) =>
+            c == System.Globalization.UnicodeCategory.UppercaseLetter || c == System.Globalization.UnicodeCategory.LowercaseLetter
+            || c == System.Globalization.UnicodeCategory.TitlecaseLetter || c == System.Globalization.UnicodeCategory.ModifierLetter
+            || c == System.Globalization.UnicodeCategory.OtherLetter || c == System.Globalization.UnicodeCategory.DecimalDigitNumber
+            || c == System.Globalization.UnicodeCategory.LetterNumber || c == System.Globalization.UnicodeCategory.OtherNumber;
+
+        /// <summary><c>baseId</c> itself if no element has its IRI yet, else <c>baseId_2</c>, <c>baseId_3</c> and so on.</summary>
+        internal string FreshId(string baseId)
+        {
+            var id = baseId;
+            for (var n = 2; raw.Mentions(RdfTerm.Iri(NewIri(id))); n++) id = $"{baseId}_{n}";
+            return id;
+        }
+
+        /// <summary>A new element with the given type and hasModelComponentID.</summary>
+        internal PassElement CreateElement(string id, string typeIri)
+        {
+            var node = RdfTerm.Iri(NewIri(id));
+            if (raw.CountMatches(node, null, null) > 0) throw new InvalidOperationException($"An element with IRI {node.Value} already exists");
+            raw.Add(node, Type, RdfTerm.Iri(Owl + "NamedIndividual"));
+            raw.Add(node, Type, RdfTerm.Iri(typeIri));
+            raw.Add(node, IdProperty, RdfTerm.Literal(id));
+            Changed(true);
+            return View(node.Value);
+        }
+
+        /// <summary>Removes an element, the parts only it contains and its dependents, and every statement about them.</summary>
+        internal void Delete(PassElement element)
+        {
+            var outside = new HashSet<string>(element.Ancestors().Select(e => e.Iri), StringComparer.Ordinal);
+            var doomed = new Dictionary<string, PassElement>(StringComparer.Ordinal) { [element.Iri] = element };
+            var order = new List<string> { element.Iri };
+            var changed = true;
+            while (changed)
+            {
+                changed = false;
+                foreach (var iri in order.ToList())
+                {
+                    var d = doomed[iri];
+                    foreach (var dependent in d.Dependents())
+                    {
+                        if (doomed.ContainsKey(dependent.Iri)) continue;
+                        doomed[dependent.Iri] = dependent;
+                        order.Add(dependent.Iri);
+                        changed = true;
+                    }
+                    foreach (var part in d.Parts())
+                    {
+                        if (doomed.ContainsKey(part.Iri) || outside.Contains(part.Iri)) continue;
+                        if (part.Containers.All(c => doomed.ContainsKey(c.Iri) || outside.Contains(c.Iri)))
+                        {
+                            doomed[part.Iri] = part;
+                            order.Add(part.Iri);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            foreach (var iri in order)
+            {
+                var node = RdfTerm.Iri(iri);
+                raw.RemoveAll(node, null, null);
+                raw.RemoveAll(null, null, node);
+            }
+            Changed(true);
+        }
+
+        /// <summary>
+        /// RDF/XML needs a namespaced root element (rdf:RDF or a typed node); a parser could otherwise read any other
+        /// XML file, such as an HTML export, as an empty model.
+        /// </summary>
+        private static void RequireQualifiedRoot(string text, string name)
+        {
+            var rest = Internal.Text.StartsWithBom(text) ? text.Substring(1) : text;
+            for (;;)
+            {
+                rest = Internal.Text.JsTrimStart(rest);
+                if (rest.StartsWith("<?", StringComparison.Ordinal)) rest = SliceAfter(rest, "?>");
+                else if (rest.StartsWith("<!--", StringComparison.Ordinal)) rest = SliceAfter(rest, "-->");
+                else if (rest.StartsWith("<!DOCTYPE", StringComparison.Ordinal))
+                {
+                    var bracket = rest.IndexOf('[');
+                    var close = rest.IndexOf('>');
+                    rest = bracket >= 0 && bracket < close ? SliceAfter(rest, "]>") : Slice(rest, close + 1);
+                }
+                else break;
+            }
+            var tag = Regex.Match(rest, "^<([^\\s/>]+)([^>]*)>");
+            if (tag.Success && tag.Groups[1].Value.IndexOf(':') < 0 && !Regex.IsMatch(tag.Groups[2].Value, "\\sxmlns\\s*="))
+            {
+                throw new UnreadableDocumentException(
+                    $"Not a readable RDF_XML document: {name}: the root element <{tag.Groups[1].Value}> has no namespace");
+            }
+        }
+
+        // JavaScript's slice(indexOf(s) + s.length): a missing s gives an index of -1
+        private static string SliceAfter(string text, string s) => Slice(text, text.IndexOf(s, StringComparison.Ordinal) + s.Length);
+
+        private static string Slice(string text, int start) => start <= 0 ? text : start >= text.Length ? "" : text.Substring(start);
+    }
+}

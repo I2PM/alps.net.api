@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using VDS.RDF;
+using VDS.RDF.JsonLd;
+using VDS.RDF.Parsing;
+
+namespace Alps.Api.Internal
+{
+    /// <summary>
+    /// Reading the four RDF formats with dotNetRDF's parsers. The parsed statements are copied into terms that keep
+    /// IRIs as strings (<see cref="Uri.OriginalString"/>), so nothing depends on dotNetRDF's graph afterwards.
+    /// </summary>
+    internal static class RdfParsers
+    {
+        /// <summary>Parses text in a format into statements. Throws the parser's exception.</summary>
+        public static List<RdfTriple> Parse(string text, RdfFormat format, string baseIri)
+        {
+            var result = new List<RdfTriple>();
+            var converter = new Converter();
+            if (format == RdfFormat.JsonLd)
+            {
+                var store = new TripleStore();
+                var options = new JsonLdProcessorOptions { Base = new Uri(baseIri) };
+                new JsonLdParser(options).Load(store, new StringReader(text));
+                foreach (var graph in store.Graphs)
+                {
+                    foreach (var t in graph.Triples) result.Add(converter.Triple(t));
+                }
+                return result;
+            }
+            var g = new Graph { BaseUri = new Uri(baseIri) };
+            IRdfReader reader = format switch
+            {
+                RdfFormat.Turtle => new TurtleParser(TurtleSyntax.W3C, false),
+                RdfFormat.NTriples => new NTriplesParser(NTriplesSyntax.Rdf11),
+                _ => new RdfXmlParser(),
+            };
+            reader.Load(g, new StringReader(text));
+            foreach (var t in g.Triples) result.Add(converter.Triple(t));
+            return result;
+        }
+
+        /// <summary>
+        /// Turtle and N-Triples by extension; otherwise the content decides ('&lt;' RDF/XML, '[' or '{' JSON-LD).
+        /// </summary>
+        public static RdfFormat? DetectFormat(string text, RdfFormat? byName)
+        {
+            if (byName == RdfFormat.Turtle || byName == RdfFormat.NTriples) return byName;
+            var start = Internal.Text.StartsWithBom(text) ? text.Substring(1) : text;
+            var n = Math.Min(start.Length, 4096);
+            for (var i = 0; i < n; i++)
+            {
+                var c = start[i];
+                if (c == '\0' || c == (char)0xFFFE || Text.IsJsWhitespace(c)) continue;
+                if (c == '<') return RdfFormat.RdfXml;
+                if (c == '[' || c == '{') return RdfFormat.JsonLd;
+                break;
+            }
+            return byName;
+        }
+
+        private sealed class Converter
+        {
+            private readonly Dictionary<INode, RdfTerm> cache = new Dictionary<INode, RdfTerm>();
+
+            public RdfTriple Triple(Triple t) => new RdfTriple(Term(t.Subject), Term(t.Predicate), Term(t.Object));
+
+            private RdfTerm Term(INode node)
+            {
+                if (cache.TryGetValue(node, out var term)) return term;
+                switch (node)
+                {
+                    case IUriNode u:
+                        term = RdfTerm.Iri(u.Uri.OriginalString);
+                        break;
+                    case IBlankNode b:
+                        term = RdfTerm.BlankNode(b.InternalID);
+                        break;
+                    case ILiteralNode l:
+                        term = !string.IsNullOrEmpty(l.Language) ? RdfTerm.LangLiteral(l.Value, l.Language)
+                            : RdfTerm.Literal(l.Value, l.DataType?.OriginalString);
+                        break;
+                    default:
+                        throw new UnreadableDocumentException($"Unsupported RDF node: {node}");
+                }
+                cache[node] = term;
+                return term;
+            }
+        }
+    }
+}
