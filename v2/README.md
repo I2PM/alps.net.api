@@ -137,13 +137,18 @@ RDF, so the statements mean the same.
 
 ```sh
 dotnet build                     # netstandard2.0 and net8.0, no warnings
-dotnet test                      # unit tests and the conformance suite
+dotnet test                      # unit tests and the conformance suite, on .NET 8 and (on Windows) .NET Framework 4.8
+dotnet test -f net48 -- RunConfiguration.TargetPlatform=x86   # .NET Framework in a 32-bit process, as in 32-bit Office
 ALPS_COMPARE="<models>=<expected>;..." dotnet test --filter RealModels   # real models, see RealModelsTests.cs
 node tools/generate.mjs          # after replacing an ontology or the shapes in resources/
 ```
 
-Requires the .NET 8 SDK. The library targets **netstandard2.0** and **net8.0**, so it can be used from .NET 8 and
-later as well as from .NET Framework 4.8 (for example in Visio add-ins).
+Requires the .NET 8 SDK; the .NET Framework 4.8 tests need Windows with the .NET Framework 4.8 targeting pack
+(installed with Visual Studio or the .NET Framework 4.8 Developer Pack). The library targets **netstandard2.0** and
+**net8.0**, so it can be used from .NET 8 and later as well as from .NET Framework 4.8 (for example in Visio
+add-ins). On 2026-12-10 all tests and the 30 real models passed on .NET 8, on .NET Framework 4.8.1 in 64-bit and in
+32-bit, with results identical to Java. The conversions between numbers and text that SiSi needs Java-identical are
+computed exactly, as .NET Framework's own (`double.Parse`, the `"R"` format) are not always exact.
 
 ## Related projects
 

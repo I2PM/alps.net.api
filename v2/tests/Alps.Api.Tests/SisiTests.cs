@@ -292,8 +292,8 @@ public class SisiTests
     [TestMethod]
     public void FindsTheShortestDigitsOfAnyDouble()
     {
-        // .NET (Core) 3.0+ writes the shortest round-trip digits with "R"; the library computes them itself, so that
-        // .NET Framework gives the same
+        // the library computes them exactly, the same on every runtime; .NET (Core) 3.0+ writes the shortest round-trip
+        // digits with "R" too and serves as the reference there (.NET Framework's "R" is not always shortest)
         var random = new Random(42);
         for (var i = 0; i < 100_000; i++)
         {
@@ -301,17 +301,69 @@ public class SisiTests
             if (double.IsNaN(x) || double.IsInfinity(x) || x == 0) continue;
             var r = x.ToString("R", CultureInfo.InvariantCulture);
             var (digits, exponent) = JavaMath.ShortestDigits(x);
+#if NET
             Assert.AreEqual(Digits(r), digits, r);
+#endif
             var back = digits.Substring(0, 1) + "." + (digits.Length > 1 ? digits.Substring(1) : "0") + "E" + exponent.ToString(CultureInfo.InvariantCulture);
-            Assert.AreEqual(x, double.Parse(back, CultureInfo.InvariantCulture), r);
+            Assert.AreEqual(x, JavaMath.ParseDecimal(back), r);
+            if (digits.Length > 1)
+            {
+                // one digit fewer never reads back
+                var shorter = JavaMath.ParseDecimal(digits.Substring(0, 1) + "." + digits.Substring(1, digits.Length - 2) + "E" + exponent.ToString(CultureInfo.InvariantCulture));
+                Assert.IsTrue(shorter != x || digits.Length == 1, r);
+            }
         }
         foreach (var e in Enumerable.Range(-1074, 2098)) // the powers of two, where the interval is not symmetric
         {
             var x = Math.Pow(2, e);
             if (x == 0 || double.IsInfinity(x)) continue;
-            var r = x.ToString("R", CultureInfo.InvariantCulture);
-            Assert.AreEqual(Digits(r), JavaMath.ShortestDigits(x).Digits, r);
+            var (digits, exponent) = JavaMath.ShortestDigits(x);
+#if NET
+            Assert.AreEqual(Digits(x.ToString("R", CultureInfo.InvariantCulture)), digits, e.ToString(CultureInfo.InvariantCulture));
+#endif
+            var back = digits.Substring(0, 1) + "." + (digits.Length > 1 ? digits.Substring(1) : "0") + "E" + exponent.ToString(CultureInfo.InvariantCulture);
+            Assert.AreEqual(x, JavaMath.ParseDecimal(back), e.ToString(CultureInfo.InvariantCulture));
         }
+        // values Java prints in a known way
+        Assert.AreEqual("4.9E-324", JavaMath.DoubleToString(double.Epsilon));
+        Assert.AreEqual("1.7976931348623157E308", JavaMath.DoubleToString(double.MaxValue));
+        Assert.AreEqual("0.002", JavaMath.DoubleToString(0.002));
+        Assert.AreEqual("1.0E23", JavaMath.DoubleToString(1e23));
+        Assert.AreEqual("9.188631191110618E103", JavaMath.DoubleToString(9.1886311911106179E+103));
+    }
+
+    [TestMethod]
+    public void ParsesDecimalsExactly()
+    {
+        // hard cases for parsers, with the doubles Java's Double.parseDouble gives
+        Assert.AreEqual(9007199254740992.0, JavaMath.ParseDecimal("9007199254740993")); // a tie: to even
+        Assert.AreEqual(9007199254740996.0, JavaMath.ParseDecimal("9007199254740995"));
+        Assert.AreEqual(0.1, JavaMath.ParseDecimal("0.1"));
+        Assert.AreEqual(BitConverter.Int64BitsToDouble(0x0010000000000000L), JavaMath.ParseDecimal("2.2250738585072014e-308"));
+        Assert.AreEqual(BitConverter.Int64BitsToDouble(0x000FFFFFFFFFFFFFL), JavaMath.ParseDecimal("2.2250738585072011e-308"));
+        Assert.AreEqual(double.Epsilon, JavaMath.ParseDecimal("4.9e-324"));
+        Assert.AreEqual(0.0, JavaMath.ParseDecimal("2.4703282292062327e-324")); // just below half the smallest: zero
+        Assert.AreEqual(double.Epsilon, JavaMath.ParseDecimal("2.4703282292062328e-324"));
+        Assert.AreEqual(double.PositiveInfinity, JavaMath.ParseDecimal("1e400"));
+        Assert.AreEqual(double.MaxValue, JavaMath.ParseDecimal("1.7976931348623157e308"));
+        Assert.AreEqual(double.PositiveInfinity, JavaMath.ParseDecimal("1.7976931348623159e308")); // rounds beyond the range
+        Assert.AreEqual(0.0, JavaMath.ParseDecimal("1e-400"));
+        Assert.AreEqual(1.0, JavaMath.ParseDecimal("1." + new string('0', 1000) + "1"));
+        Assert.AreEqual(-2.5, JavaMath.ParseDecimal("-2.5"));
+        Assert.AreEqual(123.0, JavaMath.ParseDecimal("+12.3e1"));
+        Assert.AreEqual(0.5, JavaMath.ParseDecimal(".5"));
+#if NET
+        // .NET (Core) 3.0+ parses correctly rounded: the reference for random decimals
+        var random = new Random(7);
+        for (var i = 0; i < 20_000; i++)
+        {
+            var digits = new System.Text.StringBuilder();
+            var n = random.Next(1, 25);
+            for (var k = 0; k < n; k++) digits.Append((char)('0' + random.Next(10)));
+            var text = digits + "e" + random.Next(-340, 320).ToString(CultureInfo.InvariantCulture);
+            Assert.AreEqual(double.Parse(text, CultureInfo.InvariantCulture), JavaMath.ParseDecimal(text), text);
+        }
+#endif
     }
 
     /// <summary>The significant digits of a number as .NET writes it with "R".</summary>

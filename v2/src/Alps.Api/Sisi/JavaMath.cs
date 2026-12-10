@@ -44,68 +44,15 @@ namespace Alps.Api.Sisi
             return ParseDecimal(t);
         }
 
-        /// <summary>A decimal number as the nearest double (beyond the range: infinity or zero, as in Java).</summary>
-        internal static double ParseDecimal(string t)
-        {
-            try
-            {
-                return double.Parse(t, NumberStyles.Float, CultureInfo.InvariantCulture);
-            }
-            catch (OverflowException)
-            {
-                // .NET Framework throws for values beyond the double range, .NET Core and Java give infinity
-                return t.StartsWith("-", StringComparison.Ordinal) ? double.NegativeInfinity : double.PositiveInfinity;
-            }
-        }
+        /// <summary>A decimal number as the nearest double (beyond the range: infinity or zero, as in Java), computed exactly.</summary>
+        internal static double ParseDecimal(string t) => ExactDouble.Parse(t);
 
         /// <summary>
         /// The shortest decimal digits of a positive finite double (no trailing zeros) that read back as the same double,
         /// the closest to it if several are equally short, and the exponent of the first digit: what JavaScript and Java
-        /// 19+ write. Computed the same way on every .NET runtime (.NET Framework's "R" format is not always shortest).
+        /// 19+ write. Computed exactly, so every .NET runtime gives the same (.NET Framework's "R" is not always shortest).
         /// </summary>
-        internal static (string Digits, int Exponent) ShortestDigits(double a)
-        {
-            for (var precision = 1; precision <= 17; precision++)
-            {
-                var (digits, exponent) = Digits(a, precision);
-                if (ReadsBack(digits, exponent, a)) return Strip(digits, exponent);
-                // at a power of two the interval of values reading back is not symmetric: a neighbour of the nearest
-                // digits may still read back
-                foreach (var delta in new[] { -1, 1 })
-                {
-                    var neighbour = BigInteger.Parse(digits, CultureInfo.InvariantCulture) + delta;
-                    if (neighbour.Sign <= 0) continue;
-                    var text = neighbour.ToString(CultureInfo.InvariantCulture);
-                    var e = exponent + (text.Length - digits.Length); // 99..9 + 1 and 10..0 - 1 change the length
-                    if (ReadsBack(text, e, a)) return Strip(text, e);
-                }
-            }
-            var (all, exp) = Digits(a, 17);
-            return Strip(all, exp);
-        }
-
-        /// <summary>The digits of a rounded to a number of significant digits, and the exponent of the first digit.</summary>
-        private static (string Digits, int Exponent) Digits(double a, int precision)
-        {
-            var text = a.ToString("E" + (precision - 1).ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
-            var e = text.IndexOf('E');
-            var mantissa = text.Substring(0, e).Replace(".", "");
-            var exponent = int.Parse(text.Substring(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
-            return (mantissa, exponent);
-        }
-
-        private static bool ReadsBack(string digits, int exponent, double a)
-        {
-            var text = digits.Substring(0, 1) + "." + (digits.Length > 1 ? digits.Substring(1) : "0") + "E"
-                + exponent.ToString(CultureInfo.InvariantCulture);
-            return ParseDecimal(text) == a;
-        }
-
-        private static (string, int) Strip(string digits, int exponent)
-        {
-            var d = digits.TrimEnd('0');
-            return (d.Length == 0 ? "0" : d, exponent);
-        }
+        internal static (string Digits, int Exponent) ShortestDigits(double a) => ExactDouble.ShortestDigits(a);
 
         /// <summary>Double.toString(x): the shortest digits that identify x, as 0.875, 1.0, 1.0E-7 or 1.234E7.</summary>
         public static string DoubleToString(double x)
