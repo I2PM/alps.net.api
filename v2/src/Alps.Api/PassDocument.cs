@@ -35,6 +35,11 @@ namespace Alps.Api
         private Hierarchy? hierarchyCache;
         /// <summary>The raw graph's version after the last change through the views, to notice direct edits.</summary>
         private long knownVersion;
+        private ValidationOptions validationOptions = ValidationOptions.Defaults();
+        /// <summary>The last validation, the revision it was made at and its options, for <see cref="CurrentValidation"/>.</summary>
+        private ValidationReport? lastValidation;
+        private long lastValidationRevision = -1;
+        private ValidationOptions? lastValidationOptions;
 
         private PassDocument(PassGraph raw, string baseIri, IReadOnlyList<LoadIssue>? loadIssues = null,
             IEnumerable<KeyValuePair<string, string>>? extraPrefixes = null)
@@ -86,6 +91,7 @@ namespace Alps.Api
                 BaseIri = new Uri(full).AbsoluteUri,
                 IriHandling = options?.IriHandling ?? IriHandling.Repair,
                 OnIssue = options?.OnIssue,
+                Validation = options?.Validation,
             };
             return Parse(data, parse);
         }
@@ -148,7 +154,14 @@ namespace Alps.Api
             }
             var declared = raw.Subjects(Type, RdfTerm.Iri(Owl + "Ontology")).Where(s => s.IsIri).Select(s => s.Value)
                 .OrderBy(s => s, StringComparer.Ordinal).ToList();
-            return new PassDocument(raw, declared.Count > 0 ? declared[0] : baseIri, issues);
+            var doc = new PassDocument(raw, declared.Count > 0 ? declared[0] : baseIri, issues);
+            var validation = options.Validation;
+            if (validation != null)
+            {
+                doc.ValidationOptions = validation;
+                if (validation.ValidateOnLoad && validation.Enabled) validation.OnReport(doc.Validate());
+            }
+            return doc;
         }
 
         // ---------------------------------------------------------------- reading
@@ -247,6 +260,49 @@ namespace Alps.Api
         /// <summary>Adds a new, empty process model. New elements get the IRI <c>&lt;base IRI&gt;#&lt;id&gt;</c>.</summary>
         public ProcessModel CreateProcessModel(string id) => (ProcessModel)CreateElement(id, StandardPass.PASSProcessModel);
 
+        // ---------------------------------------------------------------- validation
+
+        /// <summary>Which checks <see cref="Validate()"/> runs, and whether validation runs on load and save.</summary>
+        public ValidationOptions ValidationOptions
+        {
+            get => validationOptions;
+            set => validationOptions = value ?? throw new ArgumentNullException(nameof(value));
+        }
+
+        /// <summary>Checks the document with its <see cref="ValidationOptions"/> and returns what was found; never changes it.</summary>
+        public ValidationReport Validate() => Validate(validationOptions);
+
+        /// <summary>
+        /// Checks the document with the given options and returns what was found; never changes it. While the document
+        /// is unchanged (see <see cref="Revision"/>), validating again with options that run the same checks, rules and
+        /// minimum severity returns the previous report.
+        /// </summary>
+        public ValidationReport Validate(ValidationOptions options)
+        {
+            if (options == null) throw new ArgumentNullException(nameof(options));
+            var log = AlpsLogging.Logger(typeof(PassDocument));
+            var revision = Revision;
+            if (lastValidation != null && lastValidationRevision == revision && options.SameChecks(lastValidationOptions!))
+            {
+                log.LogDebug("Validation reused: the document has not changed since it was validated with these checks");
+                return lastValidation;
+            }
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            var report = Validator.Validate(this, options);
+            lastValidation = report;
+            lastValidationRevision = revision;
+            lastValidationOptions = options;
+            log.LogDebug("Validated in {Milliseconds} ms: {Errors} error(s), {Warnings} warning(s), {Findings} finding(s) in all",
+                started.ElapsedMilliseconds, report.Errors.Count, report.Warnings.Count, report.Issues.Count);
+            return report;
+        }
+
+        /// <summary>
+        /// The report of the last validation, if the document has not changed since (see <see cref="Revision"/>); null
+        /// if it was never validated or has changed. Lets a later step (such as a model check) skip validating again.
+        /// </summary>
+        public ValidationReport? CurrentValidation => lastValidationRevision == Revision ? lastValidation : null;
+
         // ---------------------------------------------------------------- saving
 
         /// <summary>
@@ -261,13 +317,26 @@ namespace Alps.Api
 
         /// <summary>
         /// Saves the document as UTF-8. The format defaults to the one the file name suggests; links are written in
-        /// both directions unless <see cref="SaveOptions.Links"/> is <see cref="Links.AsStated"/>. The text is produced
+        /// both directions unless <see cref="SaveOptions.Links"/> is <see cref="Links.AsStated"/>. With the document's
+        /// <see cref="ValidationOptions"/>, it is validated first and, with
+        /// <see cref="Api.ValidationOptions.RejectSaveWithErrors"/>, not saved if it has errors. The text is produced
         /// first, so a failure leaves an existing file intact.
         /// </summary>
+        /// <exception cref="IOException">Validation before saving found errors (or the file cannot be written).</exception>
         public void Save(string path, SaveOptions? options = null)
         {
             var format = options?.Format ?? RdfFormats.FromFileName(path)
                 ?? throw new ArgumentException($"Cannot tell the format from the file name: {path}", nameof(path));
+            var validation = validationOptions;
+            if (validation.ValidateOnSave && validation.Enabled)
+            {
+                var report = Validate();
+                validation.OnReport(report);
+                if (validation.RejectSaveWithErrors && !report.Conforms)
+                {
+                    throw new IOException($"Not saved: validation found {report.Errors.Count} error(s)\n{report}");
+                }
+            }
             var text = Serialize(format, options?.Links ?? Links.BothDirections);
             File.WriteAllText(path, text, new UTF8Encoding(false));
         }

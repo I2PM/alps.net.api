@@ -13,7 +13,7 @@ namespace Alps.Api.Tests;
 [TestClass]
 public class ApiTests
 {
-    private const string Ttl = @"
+    internal const string Ttl = @"
 @prefix pass: <http://www.i2pm.net/standard-pass-ont#> .
 <http://example.org/m#M> a pass:PASSProcessModel ; pass:contains <http://example.org/m#S> .
 <http://example.org/m#S> a pass:FullySpecifiedSubject ; pass:hasModelComponentID ""S"" ;
@@ -25,7 +25,7 @@ public class ApiTests
     pass:hasTargetState <http://example.org/m#E> ; pass:belongsTo <http://example.org/m#B> .
 ";
 
-    private static PassDocument ParseTtl() => PassDocument.Parse(Ttl, new ParseOptions { Format = RdfFormat.Turtle });
+    internal static PassDocument ParseTtl() => PassDocument.Parse(Ttl, new ParseOptions { Format = RdfFormat.Turtle });
 
     [TestMethod]
     public void ParsesTextAndReadsLinksFromBothEnds()
@@ -181,7 +181,7 @@ public class ApiTests
         StringAssert.StartsWith(logger.Messages[0], "Warning Loaded a.owl with 1 issue(s); first: line 1: invalid IRI <http://x/a b>");
     }
 
-    private sealed class ListLoggerFactory : ILoggerFactory
+    internal sealed class ListLoggerFactory : ILoggerFactory
     {
         private readonly ListLogger logger;
 
@@ -198,7 +198,7 @@ public class ApiTests
         }
     }
 
-    private sealed class ListLogger : ILogger
+    internal sealed class ListLogger : ILogger
     {
         public List<string> Messages { get; } = new();
 

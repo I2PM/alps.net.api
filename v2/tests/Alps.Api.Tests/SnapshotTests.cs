@@ -1,0 +1,63 @@
+// Snapshots (a port of the snapshot part of alps.typescript.api's test/api.test.ts). That snapshots equal the other
+// libraries' is checked by ConformanceTests (snapshot.txt).
+
+using System;
+using System.Linq;
+using System.Numerics;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Alps.Api.Tests;
+
+[TestClass]
+public class SnapshotTests
+{
+    [TestMethod]
+    public void CopiesTheModelIntoLinkedImmutableObjects()
+    {
+        var doc = ApiTests.ParseTtl();
+        var snap = doc.ProcessModels[0].Snapshot();
+        var subject = snap.Subject("S")!;
+        var a = subject.BaseBehavior!.State("A")!;
+        Assert.AreEqual("E", a.OutgoingTransitions[0].Target?.Id);
+        Assert.AreEqual(5, snap.Size);
+        Assert.AreSame(subject, a.Behavior!.Subject);
+        Assert.AreSame(a, snap.Element<StateSnapshot>("http://example.org/m#A"));
+        Assert.IsNull(snap.Element<TransitionSnapshot>("http://example.org/m#A"));
+        Assert.AreEqual("State A", a.ToString());
+
+        // nothing can be changed from outside: no public setters, read-only lists
+        var settable = typeof(ProcessSnapshot).Assembly.GetTypes().Where(t => typeof(ElementSnapshot).IsAssignableFrom(t))
+            .SelectMany(t => t.GetProperties()).Where(p => p.SetMethod?.IsPublic == true).ToList();
+        Assert.AreEqual(0, settable.Count, string.Join(", ", settable.Select(p => p.Name)));
+        Assert.ThrowsException<NotSupportedException>(() => ((System.Collections.Generic.IList<StateSnapshot>)subject.BaseBehavior.States).Add(a));
+
+        // the snapshot does not follow later changes
+        ((State)doc.Element("http://example.org/m#A")!).Id = "A2";
+        Assert.AreEqual("A", a.Id);
+        Assert.AreEqual("A2", doc.ProcessModels[0].Snapshot().Subject("S")!.BaseBehavior!.States[0].Id);
+    }
+
+    [TestMethod]
+    public void ReadsAndWritesDurationsLikeJava()
+    {
+        Assert.AreEqual("PT26H30M", DayTimeDuration.Parse("P1DT2H30M")?.ToString());
+        Assert.AreEqual(1500, DayTimeDuration.Parse("PT1.5S")?.Milliseconds);
+        Assert.IsNull(DayTimeDuration.Parse("P1M"));
+        Assert.IsNull(DayTimeDuration.Parse("PT"));
+        Assert.IsNull(DayTimeDuration.Parse("P1DT"));
+        Assert.IsNull(DayTimeDuration.Parse("PT1.0123456789S"));
+        Assert.AreEqual("PT0S", DayTimeDuration.Parse("P0D")?.ToString());
+        Assert.AreEqual("PT48H", DayTimeDuration.Parse("p2d")?.ToString());
+        Assert.AreEqual("PT-0.5S", DayTimeDuration.Parse("PT-0.5S")?.ToString());
+        Assert.AreEqual("PT-1H-30M", DayTimeDuration.Parse("-PT1H30M")?.ToString());
+        Assert.AreEqual("PT59S", DayTimeDuration.Parse("PT+1M-1S")?.ToString());
+        Assert.AreEqual("PT0.000000001S", DayTimeDuration.Parse("PT0,000000001S")?.ToString());
+        Assert.AreEqual(new BigInteger(1), DayTimeDuration.Parse("PT0.000000001S")?.Nanoseconds);
+        Assert.AreEqual(TimeSpan.FromMinutes(90), DayTimeDuration.Parse("PT1H30M")?.ToTimeSpan());
+        // beyond any long number of nanoseconds, as with BigInt in TypeScript
+        var huge = DayTimeDuration.Parse("PT99999999999999999999H")!;
+        Assert.AreEqual("PT99999999999999999999H", huge.ToString());
+        Assert.ThrowsException<OverflowException>(() => huge.ToTimeSpan());
+        Assert.AreEqual(DayTimeDuration.Parse("PT60M"), DayTimeDuration.Parse("PT1H"));
+    }
+}

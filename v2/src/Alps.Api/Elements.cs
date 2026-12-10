@@ -108,6 +108,9 @@ namespace Alps.Api
             return (ModelLayer)Document.View(layer.Iri);
         }
 
+        /// <summary>An immutable plain copy of this model for fast runtime use (see <see cref="ProcessSnapshot"/>).</summary>
+        public ProcessSnapshot Snapshot() => new ProcessSnapshot(this);
+
         /// <summary>Everything inside the model goes with it, even elements another container shares.</summary>
         internal override IReadOnlyList<PassElement> Dependents() => Elements();
     }

@@ -10,6 +10,13 @@ namespace Alps.Api
 
         /// <summary>Told about every load issue as it is found.</summary>
         public Action<LoadIssue>? OnIssue { get; set; }
+
+        /// <summary>
+        /// The document's validation options (null: <see cref="ValidationOptions.Defaults"/>); with
+        /// <see cref="ValidationOptions.ValidateOnLoad"/> the document is validated right after loading and the report
+        /// goes to <see cref="ValidationOptions.OnReport"/>.
+        /// </summary>
+        public ValidationOptions? Validation { get; set; }
     }
 
     /// <summary>Options for parsing a document from text or bytes.</summary>

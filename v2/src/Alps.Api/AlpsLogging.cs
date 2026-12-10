@@ -12,8 +12,9 @@ namespace Alps.Api
     /// AlpsLogging.LoggerFactory = LoggerFactory.Create(b => b.AddConsole().SetMinimumLevel(LogLevel.Debug));
     /// </code>
     /// What is logged: loading a document with load issues gives a warning with their number and the first one
-    /// (category <c>Alps.Api.PassDocument</c>). Later versions log validation and SiSi runs as the other libraries do
-    /// (summaries at Information, details at Debug).
+    /// (category <c>Alps.Api.PassDocument</c>); validating gives a Debug message with the time taken and the number of
+    /// findings, or that the previous report of the unchanged document was reused. Later versions log SiSi runs as
+    /// the other libraries do (summaries at Information, details at Debug).
     /// </summary>
     public static class AlpsLogging
     {

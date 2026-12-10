@@ -1,6 +1,6 @@
 // The conformance suite (alps.conformance): every model reads as the reference says, and every editing scenario
 // writes exactly the expected statements. The suite is found through ALPS_CONFORMANCE, else next to this repository.
-// Files for features this library does not have yet (validation, snapshots, SiSi) are not compared yet.
+// Files for features this library does not have yet (SiSi) are not compared yet.
 
 using System;
 using System.Collections.Generic;

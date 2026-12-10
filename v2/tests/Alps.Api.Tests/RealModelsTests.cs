@@ -1,7 +1,7 @@
 // Real models compared with the reference, for folders that are not part of the conformance suite. Set ALPS_COMPARE to
 // "<models folder>=<expected folder>" pairs separated by ';'; the expected folders are written by the suite's
 // generator: java -cp "<alps-java-api-all.jar>;<alps-sisi.jar>" generator/Generate.java --models <models> <expected>
-// Only the files this library produces yet are compared.
+// Only the files this library produces yet are compared (not the SiSi files).
 
 using System;
 using System.Collections.Generic;

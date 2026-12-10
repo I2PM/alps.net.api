@@ -16,8 +16,8 @@ public static class SuiteFiles
 
     /// <summary>
     /// The suite's files for a loaded document, by relative path, in the order of the TypeScript library's
-    /// documentFiles: load-issues.txt, reading.txt, then (in later phases) snapshot.txt, validation.txt and per model
-    /// the sisi files. Only the files this library can produce yet are returned.
+    /// documentFiles: load-issues.txt, reading.txt, snapshot.txt, validation.txt, then (in a later phase) per model the
+    /// sisi files. Only the files this library can produce yet are returned.
     /// </summary>
     public static List<KeyValuePair<string, string>> DocumentFiles(PassDocument doc)
     {
@@ -25,9 +25,10 @@ public static class SuiteFiles
         {
             new("load-issues.txt", Text(doc.LoadIssues.Select(i => $"{i.Kind.ToConstantName()} {i.Line} {i.Occurrences} | {OneLine(i.Message)}"))),
             new("reading.txt", Text(Reading(doc))),
-            // phase 2: snapshot.txt (doc.ProcessModels.SelectMany(Snapshot)), validation.txt (doc.Validate().Issues)
-            // phase 3: per model (sorted by IRI) sisi/ or sisi-<id>/ subjects.csv, end-states.csv, findings.csv,
-            //          model-check.json, model-check-validated.json
+            new("snapshot.txt", Text(doc.ProcessModels.SelectMany(Snapshot))),
+            new("validation.txt", Text(doc.Validate().Issues.Select(i => $"{i.Severity.ToConstantName()} {i.Rule} {i.ElementIri} | {OneLine(i.Message)}"))),
+            // later: per model (sorted by IRI) sisi/ or sisi-<id>/ subjects.csv, end-states.csv, findings.csv,
+            //        model-check.json, model-check-validated.json
         };
         return files;
     }
@@ -71,6 +72,35 @@ public static class SuiteFiles
         return out_;
     }
 
+    public static List<string> Snapshot(ProcessModel model)
+    {
+        var snap = model.Snapshot();
+        var out_ = new List<string> { $"snapshot {model.Iri} size={snap.Size} start={Iris(snap.StartSubjects)}" };
+        foreach (var s in snap.Subjects)
+        {
+            out_.Add($"  subject {s.Iri} kind={s.Kind.ToConstantName()} base={Iri(s.BaseBehavior)} behaviors={Iris(s.Behaviors)}"
+                + $" in={Iris(s.IncomingMessageExchanges)} out={Iris(s.OutgoingMessageExchanges)} refs={Iri(s.ReferencedSubject)}");
+            foreach (var b in s.Behaviors)
+            {
+                out_.Add($"    behavior {b.Iri} initial={Iri(b.InitialState)} ends={Iris(b.EndStates)}"
+                    + $" states={b.States.Count} transitions={b.Transitions.Count}");
+                foreach (var st in b.States)
+                {
+                    out_.Add($"      state {st.Iri} containing={Iri(st.ContainingState)} inner={Iris(st.InnerStates)}"
+                        + $" initialInner={Iri(st.InitialInnerState)} out={Iris(st.OutgoingTransitions)} in={Iris(st.IncomingTransitions)}");
+                }
+                foreach (var t in b.Transitions)
+                {
+                    out_.Add($"      transition {t.Iri} source={Iri(t.Source)} target={Iri(t.Target)} message={Iri(t.MessageType)}"
+                        + $" partner={Iri(t.Partner)} exchange={Iri(t.MessageExchange)} duration={t.TimeoutDuration?.ToString() ?? "-"}");
+                    if (t.IsSend) out_.Add($"        receives={Iris(snap.MatchingReceives(t))}");
+                    if (t.IsReceive) out_.Add($"        sends={Iris(snap.MatchingSends(t))}");
+                }
+            }
+        }
+        return out_;
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private static string Text(IEnumerable<string> lines)
@@ -85,7 +115,12 @@ public static class SuiteFiles
 
     private static string Iri(PassElement? e) => e?.Iri ?? "-";
 
+    private static string Iri(ElementSnapshot? e) => e?.Iri ?? "-";
+
     private static string Iris(IEnumerable<PassElement> list) =>
+        "[" + string.Join(",", list.Select(e => e.Iri).OrderBy(i => i, StringComparer.Ordinal)) + "]";
+
+    private static string Iris(IEnumerable<ElementSnapshot> list) =>
         "[" + string.Join(",", list.Select(e => e.Iri).OrderBy(i => i, StringComparer.Ordinal)) + "]";
 
     private static string Num(int? n) => n?.ToString(CultureInfo.InvariantCulture) ?? "-";
