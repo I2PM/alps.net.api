@@ -1,7 +1,7 @@
 // Real models compared with the reference, for folders that are not part of the conformance suite. Set ALPS_COMPARE to
 // "<models folder>=<expected folder>" pairs separated by ';'; the expected folders are written by the suite's
 // generator: java -cp "<alps-java-api-all.jar>;<alps-sisi.jar>" generator/Generate.java --models <models> <expected>
-// Only the files this library produces yet are compared (not the SiSi files).
+// All files of the reference are produced and compared, the SiSi and model check files included.
 
 using System;
 using System.Collections.Generic;
@@ -42,7 +42,9 @@ public class RealModelsTests
     public void RealModel(string name, string model, string expectedDir)
     {
         if (model.Length == 0) Assert.Inconclusive("Set ALPS_COMPARE to compare real models with the reference");
-        foreach (var file in Conformance.ModelFiles(model))
+        var files = Conformance.ModelFiles(model);
+        Assertions.SameFiles(expectedDir, files, name);
+        foreach (var file in files)
         {
             var path = Path.Combine(expectedDir, file.Key);
             Assert.IsTrue(File.Exists(path), $"{model}: {file.Key} exists in the reference");

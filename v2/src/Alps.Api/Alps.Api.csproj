@@ -13,4 +13,7 @@
     <PackageReference Include="dotNetRdf.Core" Version="3.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Alps.Api.Tests" />
+  </ItemGroup>
 </Project>

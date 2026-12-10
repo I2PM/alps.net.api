@@ -5,6 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
+using Alps.Api.Sisi;
 
 namespace Alps.Api.Tests;
 
@@ -16,8 +18,8 @@ public static class SuiteFiles
 
     /// <summary>
     /// The suite's files for a loaded document, by relative path, in the order of the TypeScript library's
-    /// documentFiles: load-issues.txt, reading.txt, snapshot.txt, validation.txt, then (in a later phase) per model the
-    /// sisi files. Only the files this library can produce yet are returned.
+    /// documentFiles: load-issues.txt, reading.txt, snapshot.txt, validation.txt, then the files of SiSi and the model
+    /// check per model, sorted by IRI (sisi/ for one model, else sisi-&lt;id&gt;/).
     /// </summary>
     public static List<KeyValuePair<string, string>> DocumentFiles(PassDocument doc)
     {
@@ -27,9 +29,19 @@ public static class SuiteFiles
             new("reading.txt", Text(Reading(doc))),
             new("snapshot.txt", Text(doc.ProcessModels.SelectMany(Snapshot))),
             new("validation.txt", Text(doc.Validate().Issues.Select(i => $"{i.Severity.ToConstantName()} {i.Rule} {i.ElementIri} | {OneLine(i.Message)}"))),
-            // later: per model (sorted by IRI) sisi/ or sisi-<id>/ subjects.csv, end-states.csv, findings.csv,
-            //        model-check.json, model-check-validated.json
         };
+        var models = doc.ProcessModels.OrderBy(m => m.Iri, StringComparer.Ordinal).ToList();
+        foreach (var m in models)
+        {
+            var folder = models.Count == 1 ? "sisi" : "sisi-" + Regex.Replace(Local(m.Id is { Length: > 0 } id ? id : m.Iri), "[^A-Za-z0-9_-]", "_");
+            var result = SiSi.Run(m);
+            files.Add(new($"{folder}/subjects.csv", Reports.SubjectsCsv(result)));
+            files.Add(new($"{folder}/end-states.csv", Reports.EndStatesCsv(result)));
+            files.Add(new($"{folder}/findings.csv", Reports.FindingsCsv(result)));
+            files.Add(new($"{folder}/model-check.json", ModelCheck.Run(m).ToJson()));
+            // validation.txt above validated the unchanged document already: the model check reuses that result
+            files.Add(new($"{folder}/model-check-validated.json", ModelCheck.Run(m, ModelCheckOptions.Defaults().WithValidation()).ToJson()));
+        }
         return files;
     }
 
@@ -102,6 +114,8 @@ public static class SuiteFiles
     }
 
     // ---------------------------------------------------------------- helpers
+
+    private static string Local(string name) => name.Substring(Math.Max(name.LastIndexOf('#'), name.LastIndexOf('/')) + 1);
 
     private static string Text(IEnumerable<string> lines)
     {

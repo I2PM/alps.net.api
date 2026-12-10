@@ -13,8 +13,9 @@ namespace Alps.Api
     /// </code>
     /// What is logged: loading a document with load issues gives a warning with their number and the first one
     /// (category <c>Alps.Api.PassDocument</c>); validating gives a Debug message with the time taken and the number of
-    /// findings, or that the previous report of the unchanged document was reused. Later versions log SiSi runs as
-    /// the other libraries do (summaries at Information, details at Debug).
+    /// findings, or that the previous report of the unchanged document was reused. SiSi (category
+    /// <c>Alps.Api.Sisi.SiSi</c>) logs a summary of every run and the model check's validation step at Information, and
+    /// each subject, each finding and the number of iterations at Debug, with the messages of the other libraries.
     /// </summary>
     public static class AlpsLogging
     {

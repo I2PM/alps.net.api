@@ -1,6 +1,6 @@
 // The conformance suite (alps.conformance): every model reads as the reference says, and every editing scenario
 // writes exactly the expected statements. The suite is found through ALPS_CONFORMANCE, else next to this repository.
-// Files for features this library does not have yet (SiSi) are not compared yet.
+// Every file of the reference is produced and compared: reading, snapshots, validation, SiSi and the model check.
 
 using System;
 using System.Collections.Generic;
@@ -50,7 +50,9 @@ public class ConformanceTests
     public void Model(string model)
     {
         var suite = Conformance.Suite!;
-        foreach (var file in Conformance.ModelFiles(Path.Combine(suite, "models", model)))
+        var files = Conformance.ModelFiles(Path.Combine(suite, "models", model));
+        Assertions.SameFiles(Path.Combine(suite, "expected", model), files, model);
+        foreach (var file in files)
         {
             var expected = File.ReadAllText(Path.Combine(suite, "expected", model, file.Key));
             Assertions.SameText(expected, file.Value, $"{model}: {file.Key}");
@@ -77,6 +79,23 @@ public class ConformanceTests
 
 public static class Assertions
 {
+    /// <summary>
+    /// The reference's files of one model (those in its folder and in its sisi folders) are exactly the files produced.
+    /// </summary>
+    public static void SameFiles(string expectedDir, IEnumerable<KeyValuePair<string, string>> produced, string what)
+    {
+        var expected = Directory.GetFiles(expectedDir).Select(Path.GetFileName).ToList();
+        foreach (var sub in Directory.GetDirectories(expectedDir))
+        {
+            var name = Path.GetFileName(sub);
+            if (!name.StartsWith("sisi", StringComparison.Ordinal) || File.Exists(Path.Combine(sub, "reading.txt"))) continue;
+            expected.AddRange(Directory.GetFiles(sub).Select(f => name + "/" + Path.GetFileName(f)));
+        }
+        var actual = produced.Select(p => p.Key).OrderBy(k => k, StringComparer.Ordinal).ToList();
+        CollectionAssert.AreEqual(expected.OrderBy(k => k, StringComparer.Ordinal).ToList(), actual,
+            $"{what}: files expected [{string.Join(", ", expected.OrderBy(k => k, StringComparer.Ordinal))}], produced [{string.Join(", ", actual)}]");
+    }
+
     /// <summary>Byte-for-byte equality of two texts; the message shows the first differing line.</summary>
     public static void SameText(string expected, string actual, string what)
     {
