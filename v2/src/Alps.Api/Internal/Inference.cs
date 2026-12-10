@@ -118,26 +118,34 @@ namespace Alps.Api.Internal
         public static PassGraph Materialize(PassGraph raw, Hierarchy hierarchy)
         {
             var inferred = new PassGraph();
-            var type = RdfTerm.Iri(RdfType);
-            foreach (var q in raw.Triples)
-            {
-                inferred.Add(q);
-                var p = q.Predicate.Value;
-                if (p == RdfType)
-                {
-                    if (q.Object.IsIri)
-                    {
-                        foreach (var sup in hierarchy.SuperClassesOf(q.Object.Value)) inferred.Add(q.Subject, type, RdfTerm.Iri(sup));
-                    }
-                    continue;
-                }
-                foreach (var e in hierarchy.Entailed(p))
-                {
-                    if (!e.Inverse) inferred.Add(q.Subject, RdfTerm.Iri(e.Property), q.Object);
-                    else if (!q.Object.IsLiteral) inferred.Add(q.Object, RdfTerm.Iri(e.Property), q.Subject);
-                }
-            }
+            foreach (var q in raw.Triples) InferFrom(q, hierarchy, inferred);
             return inferred.Freeze();
+        }
+
+        /// <summary>
+        /// Adds one statement and everything it entails to an inferred graph (also a read-only one). As the hierarchies
+        /// are closed in advance, what a statement entails does not depend on the other statements: materializing is
+        /// this for every statement, and adding a statement to a document only needs this for it. Not for hierarchy
+        /// statements (subClassOf, subPropertyOf, inverseOf), which change the hierarchy itself.
+        /// </summary>
+        public static void InferFrom(RdfTriple q, Hierarchy hierarchy, PassGraph inferred)
+        {
+            inferred.AddUnchecked(q.Subject, q.Predicate, q.Object);
+            var p = q.Predicate.Value;
+            if (p == RdfType)
+            {
+                if (q.Object.IsIri)
+                {
+                    var type = RdfTerm.Iri(RdfType);
+                    foreach (var sup in hierarchy.SuperClassesOf(q.Object.Value)) inferred.AddUnchecked(q.Subject, type, RdfTerm.Iri(sup));
+                }
+                return;
+            }
+            foreach (var e in hierarchy.Entailed(p))
+            {
+                if (!e.Inverse) inferred.AddUnchecked(q.Subject, RdfTerm.Iri(e.Property), q.Object);
+                else if (!q.Object.IsLiteral) inferred.AddUnchecked(q.Object, RdfTerm.Iri(e.Property), q.Subject);
+            }
         }
 
         /// <summary>

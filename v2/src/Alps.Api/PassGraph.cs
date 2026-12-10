@@ -52,6 +52,12 @@ namespace Alps.Api
         public bool Add(RdfTerm subject, RdfTerm predicate, RdfTerm obj)
         {
             CheckWritable();
+            return AddUnchecked(subject, predicate, obj);
+        }
+
+        /// <summary>Adds a statement even to a read-only graph: for the document, which keeps its inferred graph up to date.</summary>
+        internal bool AddUnchecked(RdfTerm subject, RdfTerm predicate, RdfTerm obj)
+        {
             if (!Insert(spo, subject, predicate, obj)) return false;
             Insert(pos, predicate, obj, subject);
             Insert(osp, obj, subject, predicate);

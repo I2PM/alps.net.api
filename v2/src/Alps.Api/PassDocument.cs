@@ -177,29 +177,37 @@ namespace Alps.Api
         {
             get
             {
-                if (inferred == null || inferredVersion != raw.Version)
+                NoticeDirectChanges();
+                if (inferred == null)
                 {
-                    if (raw.Version != knownVersion)
-                    {
-                        // changed directly in the raw graph: types may have changed, too
-                        views.Clear();
-                        knownVersion = raw.Version;
-                    }
-                    hierarchyCache = Hierarchy.For(raw);
-                    inferred = Hierarchy.Materialize(raw, hierarchyCache);
+                    inferred = Hierarchy.Materialize(raw, Hierarchy);
                     inferredVersion = raw.Version;
                 }
                 return inferred;
             }
         }
 
+        /// <summary>The class and property hierarchies: the ontologies' plus the document's own hierarchy statements.</summary>
         internal Hierarchy Hierarchy
         {
             get
             {
-                _ = Graph;
-                return hierarchyCache!;
+                NoticeDirectChanges();
+                return hierarchyCache ??= Hierarchy.For(raw);
             }
+        }
+
+        /// <summary>
+        /// Changes made directly in the raw graph (not through the views) are noticed by its version: then the
+        /// inferences, the hierarchy and the views are all recomputed.
+        /// </summary>
+        private void NoticeDirectChanges()
+        {
+            if (raw.Version == knownVersion) return;
+            views.Clear();
+            hierarchyCache = null;
+            inferred = null;
+            knownVersion = raw.Version;
         }
 
         /// <summary>
@@ -362,24 +370,44 @@ namespace Alps.Api
             return (d, i) => new PassElement(d, i);
         }
 
-        /// <summary>Every change of the raw statements through the views ends here.</summary>
-        private void Changed(bool typesChanged)
+        /// <summary>
+        /// Every change of the raw statements through the views ends here. <paramref name="keepInferences"/>: the
+        /// inferred graph was brought up to date already (an added statement); otherwise it is recomputed when next read.
+        /// </summary>
+        private void Changed(bool hierarchyChanged, bool keepInferences = false)
         {
-            inferred = null;
+            if (!keepInferences) inferred = null;
+            else inferredVersion = raw.Version;
             knownVersion = raw.Version;
-            if (typesChanged) views.Clear();
+            if (hierarchyChanged)
+            {
+                hierarchyCache = null;
+                views.Clear();
+            }
         }
 
         internal void Add(RdfTerm subject, string predicate, RdfTerm obj)
         {
-            raw.Add(subject, RdfTerm.Iri(predicate), obj);
-            Changed(predicate == Hierarchy.RdfType || Hierarchy.HierarchyProperties.Contains(predicate));
+            NoticeDirectChanges();
+            var p = RdfTerm.Iri(predicate);
+            if (!raw.Add(subject, p, obj)) return;
+            // An added statement only adds what it entails itself, so the inferences are extended instead of
+            // recomputed; hierarchy statements change the hierarchy itself and need the full recomputation.
+            var hierarchyChanged = Hierarchy.HierarchyProperties.Contains(predicate);
+            var incremental = inferred != null && !hierarchyChanged;
+            if (incremental) Hierarchy.InferFrom(new RdfTriple(subject, p, obj), hierarchyCache ?? Hierarchy, inferred!);
+            // a new type changes the view of that element only
+            if (predicate == Hierarchy.RdfType) views.Remove(subject.Value);
+            Changed(hierarchyChanged, incremental);
         }
 
+        /// <summary>Removals recompute the inferences (when next read): what a removed statement entailed may still follow from others.</summary>
         internal void Remove(RdfTerm subject, string predicate, RdfTerm obj)
         {
-            raw.Remove(subject, RdfTerm.Iri(predicate), obj);
-            Changed(predicate == Hierarchy.RdfType);
+            NoticeDirectChanges();
+            if (!raw.Remove(subject, RdfTerm.Iri(predicate), obj)) return;
+            if (predicate == Hierarchy.RdfType) views.Remove(subject.Value);
+            Changed(Hierarchy.HierarchyProperties.Contains(predicate));
         }
 
         /// <summary>
@@ -390,16 +418,18 @@ namespace Alps.Api
         {
             var hierarchy = Hierarchy;
             var subject = subjectIri == null ? null : RdfTerm.Iri(subjectIri);
+            var removed = 0;
             foreach (var stated in raw.Predicates())
             {
                 foreach (var e in hierarchy.Entailed(stated.Value))
                 {
                     if (e.Property != prop) continue;
-                    if (!e.Inverse) raw.RemoveAll(subject, stated, obj);
-                    else if (obj == null || !obj.IsLiteral) raw.RemoveAll(obj, stated, subject);
+                    if (!e.Inverse) removed += raw.RemoveAll(subject, stated, obj);
+                    else if (obj == null || !obj.IsLiteral) removed += raw.RemoveAll(obj, stated, subject);
                 }
             }
-            Changed(false);
+            // nothing removed (such as clearing the source of a new transition): the inferences stay valid
+            if (removed > 0) Changed(false);
         }
 
         internal string NewIri(string id)
@@ -437,10 +467,9 @@ namespace Alps.Api
         {
             var node = RdfTerm.Iri(NewIri(id));
             if (raw.CountMatches(node, null, null) > 0) throw new InvalidOperationException($"An element with IRI {node.Value} already exists");
-            raw.Add(node, Type, RdfTerm.Iri(Owl + "NamedIndividual"));
-            raw.Add(node, Type, RdfTerm.Iri(typeIri));
-            raw.Add(node, IdProperty, RdfTerm.Literal(id));
-            Changed(true);
+            Add(node, Hierarchy.RdfType, RdfTerm.Iri(Owl + "NamedIndividual"));
+            Add(node, Hierarchy.RdfType, RdfTerm.Iri(typeIri));
+            Add(node, IdProperty.Value, RdfTerm.Literal(id));
             return View(node.Value);
         }
 
