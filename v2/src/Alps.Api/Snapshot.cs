@@ -54,7 +54,8 @@ namespace Alps.Api
 
         /// <summary>
         /// A day-time duration (PT5M, P1DT2H); null if it cannot be read that way (year-month durations such as P1M,
-        /// or invalid values).
+        /// invalid values, or values Java's <c>Duration.parse</c> refuses because a number or a step of its arithmetic
+        /// leaves the range of a long of seconds).
         /// </summary>
         public static DayTimeDuration? Parse(string text)
         {
@@ -67,15 +68,49 @@ namespace Alps.Api
             var secs = m.Groups[6];
             if (!(days.Success || hours.Success || minutes.Success || secs.Success)) return null;
             if (m.Groups[3].Success && !(hours.Success || minutes.Success || secs.Success)) return null; // "P1DT": a T must be followed by a part
-            var seconds = Big(days) * 86400 + Big(hours) * 3600 + Big(minutes) * 60 + Big(secs);
-            var fraction = m.Groups[7];
-            var nanos = fraction.Success && fraction.Value.Length > 0
-                ? BigInteger.Parse((fraction.Value + "000000000").Substring(0, 9), CultureInfo.InvariantCulture)
-                : BigInteger.Zero;
-            if (secs.Success && secs.Value.StartsWith("-", StringComparison.Ordinal)) nanos = -nanos;
-            var total = seconds * NanosPerSecond + nanos;
-            return new DayTimeDuration(m.Groups[1].Value == "-" ? -total : total);
+            // as Java's Duration.parse: no duration where a number or a step of its arithmetic leaves the range of a
+            // long of seconds (FORMAT.md in alps.conformance)
+            try
+            {
+                var seconds = Long(Part(days, 86400) + Long(Part(hours, 3600) + Long(Part(minutes, 60) + Part(secs, 1))));
+                var fraction = m.Groups[7];
+                var nanos = fraction.Success && fraction.Value.Length > 0
+                    ? BigInteger.Parse((fraction.Value + "000000000").Substring(0, 9), CultureInfo.InvariantCulture)
+                    : BigInteger.Zero;
+                if (secs.Success && secs.Value.StartsWith("-", StringComparison.Ordinal)) nanos = -nanos;
+                (seconds, nanos) = (Long(seconds + FloorDiv(nanos, NanosPerSecond)), FloorMod(nanos, NanosPerSecond)); // ofSeconds
+                if (m.Groups[1].Value == "-")
+                {
+                    // negated(): exact; the whole seconds, truncated, must fit a long; then ofSeconds
+                    var total = -(seconds * NanosPerSecond + nanos);
+                    var whole = Long(BigInteger.Divide(total, NanosPerSecond)); // truncates
+                    var rest = total - whole * NanosPerSecond;
+                    (seconds, nanos) = (Long(whole + FloorDiv(rest, NanosPerSecond)), FloorMod(rest, NanosPerSecond));
+                }
+                return new DayTimeDuration(seconds * NanosPerSecond + nanos);
+            }
+            catch (OverflowException)
+            {
+                return null;
+            }
         }
+
+        private static readonly BigInteger LongMin = long.MinValue;
+        private static readonly BigInteger LongMax = long.MaxValue;
+
+        /// <summary>The value if it fits a Java long; else an OverflowException (where Java's exact arithmetic throws).</summary>
+        private static BigInteger Long(BigInteger value) =>
+            value < LongMin || value > LongMax ? throw new OverflowException("beyond a Java long") : value;
+
+        private static BigInteger Part(Group g, int unit) => g.Success ? Long(Long(Big(g)) * unit) : BigInteger.Zero;
+
+        private static BigInteger FloorDiv(BigInteger a, BigInteger b)
+        {
+            var q = BigInteger.DivRem(a, b, out var r);
+            return r.Sign < 0 ? q - 1 : q; // b is positive
+        }
+
+        private static BigInteger FloorMod(BigInteger a, BigInteger b) => a - FloorDiv(a, b) * b;
 
         private static BigInteger Big(Group g) => g.Success
             ? BigInteger.Parse(g.Value.StartsWith("+", StringComparison.Ordinal) ? g.Value.Substring(1) : g.Value,

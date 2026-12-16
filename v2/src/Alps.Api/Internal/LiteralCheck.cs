@@ -22,11 +22,21 @@ namespace Alps.Api.Internal
         private const string Date = "-?([1-9][0-9]{3,}|0[0-9]{3})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])";
         private const string Time = "(([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?|24:00:00(\\.0+)?)";
 
+        // The XSD duration types: their XML Schema form, ASCII digits, and at most 2,147,483,647 years, months, days,
+        // hours and minutes each (Jena's limit; seconds have none); spaces, tabs, line feeds and carriage returns at
+        // either end (FORMAT.md in alps.conformance). The named groups are the numbers that have the limit.
+        private const string Ws = "[ \\t\\n\\r]*";
+        private const string Seconds = "(?:[0-9]+(?:\\.[0-9]+)?S)?";
+        private static readonly Dictionary<string, Regex> Durations = new Dictionary<string, Regex>(StringComparer.Ordinal)
+        {
+            [Xsd + "duration"] = new Regex("^" + Ws + "-?P(?=[0-9]|T[0-9])(?:(?<n>[0-9]+)Y)?(?:(?<n>[0-9]+)M)?(?:(?<n>[0-9]+)D)?(?:T(?=[0-9])(?:(?<n>[0-9]+)H)?(?:(?<n>[0-9]+)M)?" + Seconds + ")?" + Ws + "\\z"),
+            [Xsd + "dayTimeDuration"] = new Regex("^" + Ws + "-?P(?=[0-9]|T[0-9])(?:(?<n>[0-9]+)D)?(?:T(?=[0-9])(?:(?<n>[0-9]+)H)?(?:(?<n>[0-9]+)M)?" + Seconds + ")?" + Ws + "\\z"),
+            [Xsd + "yearMonthDuration"] = new Regex("^" + Ws + "-?P(?=[0-9])(?:(?<n>[0-9]+)Y)?(?:(?<n>[0-9]+)M)?" + Ws + "\\z"),
+        };
+        private static readonly BigInteger IntMax = int.MaxValue;
+
         private static readonly Dictionary<string, Regex> Patterns = new Dictionary<string, Regex>(StringComparer.Ordinal)
         {
-            [Xsd + "duration"] = new Regex("^-?P(?=[0-9]|T[0-9])([0-9]+Y)?([0-9]+M)?([0-9]+D)?(T(?=[0-9])([0-9]+H)?([0-9]+M)?([0-9]+(\\.[0-9]+)?S)?)?\\z"),
-            [Xsd + "dayTimeDuration"] = new Regex("^-?P(?=[0-9]|T[0-9])([0-9]+D)?(T(?=[0-9])([0-9]+H)?([0-9]+M)?([0-9]+(\\.[0-9]+)?S)?)?\\z"),
-            [Xsd + "yearMonthDuration"] = new Regex("^-?P(?=[0-9])([0-9]+Y)?([0-9]+M)?\\z"),
             [Xsd + "decimal"] = new Regex(DecimalPattern),
             [Xsd + "double"] = new Regex(FloatPattern),
             [Xsd + "float"] = new Regex(FloatPattern),
@@ -68,8 +78,13 @@ namespace Alps.Api.Internal
                 var n = BigInteger.Parse(value.TrimStart('+'), System.Globalization.CultureInfo.InvariantCulture);
                 return (bounds.Min == null || n >= bounds.Min) && (bounds.Max == null || n <= bounds.Max);
             }
-            return !Patterns.TryGetValue(datatype, out var pattern)
-                || pattern.IsMatch(datatype.EndsWith("uration", StringComparison.Ordinal) ? Text.JsTrim(value) : value);
+            if (Durations.TryGetValue(datatype, out var duration))
+            {
+                var m = duration.Match(value);
+                return m.Success && m.Groups["n"].Captures.Cast<Capture>()
+                    .All(c => BigInteger.Parse(c.Value, System.Globalization.CultureInfo.InvariantCulture) <= IntMax);
+            }
+            return !Patterns.TryGetValue(datatype, out var pattern) || pattern.IsMatch(value);
         }
 
         /// <summary>One issue per distinct (value, datatype), ordered by line.</summary>

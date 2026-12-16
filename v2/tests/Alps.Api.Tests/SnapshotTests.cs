@@ -54,10 +54,17 @@ public class SnapshotTests
         Assert.AreEqual("PT0.000000001S", DayTimeDuration.Parse("PT0,000000001S")?.ToString());
         Assert.AreEqual(new BigInteger(1), DayTimeDuration.Parse("PT0.000000001S")?.Nanoseconds);
         Assert.AreEqual(TimeSpan.FromMinutes(90), DayTimeDuration.Parse("PT1H30M")?.ToTimeSpan());
-        // beyond any long number of nanoseconds, as with BigInt in TypeScript
-        var huge = DayTimeDuration.Parse("PT99999999999999999999H")!;
-        Assert.AreEqual("PT99999999999999999999H", huge.ToString());
+        // as Java: up to a long of seconds, beyond any long number of nanoseconds; no duration beyond that
+        var huge = DayTimeDuration.Parse("PT9223372036854775807.999999999S")!;
+        Assert.AreEqual("PT2562047788015215H30M7.999999999S", huge.ToString());
         Assert.ThrowsException<OverflowException>(() => huge.ToTimeSpan());
+        Assert.IsNull(DayTimeDuration.Parse("PT9223372036854775808S"));
+        Assert.IsNull(DayTimeDuration.Parse("PT99999999999999999999H"));
+        Assert.IsNull(DayTimeDuration.Parse("PT2562047788015216H"));
+        Assert.IsNull(DayTimeDuration.Parse("PT-9223372036854775808.5S"));
+        Assert.AreEqual("PT-2562047788015215H-30M-8S", DayTimeDuration.Parse("PT-9223372036854775808S")?.ToString());
+        Assert.IsNull(DayTimeDuration.Parse("-PT-9223372036854775808S"));
+        Assert.AreEqual("PT2562047788015215H30M7.5S", DayTimeDuration.Parse("-PT-9223372036854775807.5S")?.ToString());
         Assert.AreEqual(DayTimeDuration.Parse("PT60M"), DayTimeDuration.Parse("PT1H"));
     }
 }
