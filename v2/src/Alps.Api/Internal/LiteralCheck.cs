@@ -143,11 +143,7 @@ namespace Alps.Api.Internal
         private static string ShortName(string datatype) =>
             datatype.StartsWith(Xsd, StringComparison.Ordinal) ? "xsd:" + datatype.Substring(Xsd.Length) : $"<{datatype}>";
 
-        private static string LocalName(string iri)
-        {
-            var cut = Math.Max(iri.LastIndexOf('#'), iri.LastIndexOf('/'));
-            return iri.Substring(cut + 1);
-        }
+        private static string LocalName(string iri) => Text.JenaLocalName(iri);
 
         private static int LineOf(string? text, string value)
         {

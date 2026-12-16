@@ -84,11 +84,13 @@ namespace Alps.Api.Internal
             }
             var seen = new HashSet<ValidationIssue>();
             var unique = v.issues.Where(seen.Add).ToList();
-            // a stable sort: findings that tie keep the order they were found in
+            // findings that tie in severity, rule and element are ordered by message (ordinal: UTF-16 code units, as
+            // Java's String.compareTo); the sort is stable for the rest
             var sorted = unique.Select((issue, index) => (issue, index))
                 .OrderByDescending(x => x.issue.Severity)
                 .ThenBy(x => x.issue.Rule, StringComparer.Ordinal)
                 .ThenBy(x => x.issue.ElementIri, StringComparer.Ordinal)
+                .ThenBy(x => x.issue.Message, StringComparer.Ordinal)
                 .ThenBy(x => x.index)
                 .Select(x => x.issue).ToList();
             return new ValidationReport(sorted.AsReadOnly());
@@ -121,7 +123,9 @@ namespace Alps.Api.Internal
                 {
                     // only elements of this document, not individuals of the ontologies
                     if (!focus.IsIri) continue;
-                    if (raw.CountMatches(focus, null, null) == 0 && raw.CountMatches(null, null, focus) == 0) continue;
+                    // (in any position, as Jena's containsResource: subject, predicate or object)
+                    if (raw.CountMatches(focus, null, null) == 0 && raw.CountMatches(null, focus, null) == 0
+                        && raw.CountMatches(null, null, focus) == 0) continue;
                     var values = Unique(graph.Objects(focus, RdfTerm.Iri(shape.Path)));
                     void Result(RdfTerm? value)
                     {
@@ -155,8 +159,8 @@ namespace Alps.Api.Internal
             {
                 if (!q.Subject.IsIri || !InPassNamespace(q.Object) || DefinedClasses.Contains(q.Object.Value)) continue;
                 Report(Check.Structure, "unknown-class", Severity.Warning, q.Subject.Value, $"{DescribeIri(q.Subject.Value)}:"
-                    + $" is typed {LocalName(q.Object.Value)}, which Standard PASS 1.1.0 and ALPS 0.9.0 do not define (in the"
-                    + $" namespace <{Namespace(q.Object.Value)}>)");
+                    + $" is typed {Text.JenaLocalName(q.Object.Value)}, which Standard PASS 1.1.0 and ALPS 0.9.0 do not define (in the"
+                    + $" namespace <{Text.JenaNamespace(q.Object.Value)}>)");
             }
         }
 
@@ -171,7 +175,7 @@ namespace Alps.Api.Internal
                     if (HasType(e.Node, pair[0]) && HasType(e.Node, pair[1]))
                     {
                         Report(Check.Contradictions, "disjoint-types", Severity.Error, e,
-                            $"is both {LocalName(pair[0])} and {LocalName(pair[1])}, which the ontology declares disjoint");
+                            $"is both {Text.JenaLocalName(pair[0])} and {Text.JenaLocalName(pair[1])}, which the ontology declares disjoint");
                     }
                 }
             }
@@ -185,7 +189,7 @@ namespace Alps.Api.Internal
             {
                 var target = q.Object;
                 var p = q.Predicate.Value;
-                if (!target.IsIri || p == Hierarchy.RdfType || !PassNamespaces.Contains(Namespace(p))) continue;
+                if (!target.IsIri || p == Hierarchy.RdfType || !PassNamespaces.Contains(Text.JenaNamespace(p))) continue;
                 if (!ObjectProperties.Contains(p)) continue;
                 var subject = q.Subject.IsIri ? doc.Element(q.Subject.Value) : null;
                 if (subject == null) continue;
@@ -198,7 +202,7 @@ namespace Alps.Api.Internal
                     // definitions, for example) it is usually a reference that was never filled in
                     var core = ranges.Any(range => CoreKinds.Contains(KindOf(range)));
                     Report(Check.LinkTypes, "link-target-missing", core ? Severity.Warning : Severity.Info, subject,
-                        $"{LocalName(p)} points to <{target.Value}>, which is not described in this document");
+                        $"{Text.JenaLocalName(p)} points to <{target.Value}>, which is not described in this document");
                     continue;
                 }
                 var types = graph.Objects(target, Type);
@@ -207,7 +211,7 @@ namespace Alps.Api.Internal
                 if (!hasPassType)
                 {
                     Report(Check.LinkTypes, "link-target-unknown-type", Severity.Info, subject,
-                        $"{LocalName(p)} points to <{target.Value}>, which has no Standard PASS or ALPS type");
+                        $"{Text.JenaLocalName(p)} points to <{target.Value}>, which has no Standard PASS or ALPS type");
                     continue;
                 }
                 foreach (var range in ranges)
@@ -216,7 +220,7 @@ namespace Alps.Api.Internal
                     if (!HasType(target, expected))
                     {
                         Report(Check.LinkTypes, "link-target-kind", Severity.Warning, subject,
-                            $"{LocalName(p)} should point to a {LocalName(expected)}, but points to {DescribeIri(target.Value)}");
+                            $"{Text.JenaLocalName(p)} should point to a {Text.JenaLocalName(expected)}, but points to {DescribeIri(target.Value)}");
                     }
                 }
             }
@@ -418,26 +422,11 @@ namespace Alps.Api.Internal
             return $"{kind} '{e.Id ?? LocalName(e.Iri)}'";
         }
 
-        /// <summary>The part after the last '#' or '/', unless that is empty (then the whole IRI).</summary>
-        internal static string LocalName(string iri)
-        {
-            var cut = Math.Max(iri.LastIndexOf('#'), iri.LastIndexOf('/'));
-            return cut >= 0 && cut < iri.Length - 1 ? iri.Substring(cut + 1) : iri;
-        }
+        /// <summary>GraphDocument.localName of alps.java.api (not Jena's split: see <see cref="Text.JenaLocalName"/>).</summary>
+        internal static string LocalName(string iri) => Text.LocalName(iri);
 
-        private static string Namespace(string iri) => iri.Substring(0, Math.Max(iri.LastIndexOf('#'), iri.LastIndexOf('/')) + 1);
-
-        private static bool InPassNamespace(RdfTerm term)
-        {
-            if (!term.IsIri) return false;
-            foreach (var ns in PassNamespaces)
-            {
-                if (!term.Value.StartsWith(ns, StringComparison.Ordinal)) continue;
-                var rest = term.Value.Substring(ns.Length);
-                if (rest.Length > 0 && rest.IndexOf('#') < 0 && rest.IndexOf('/') < 0) return true;
-            }
-            return false;
-        }
+        /// <summary>Whether a type is in the Standard PASS or ALPS namespace, as Jena splits its IRI.</summary>
+        private static bool InPassNamespace(RdfTerm term) => term.IsIri && PassNamespaces.Contains(Text.JenaNamespace(term.Value));
 
         private static HashSet<string> Reachable(State start)
         {

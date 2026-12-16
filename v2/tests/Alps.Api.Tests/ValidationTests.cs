@@ -168,5 +168,52 @@ public class ValidationTests
         Assert.ThrowsException<ArgumentNullException>(() => ApiTests.ParseTtl().ValidationOptions = null!);
     }
 
+    [TestMethod]
+    public void ElementsInAnyPositionOfTheDocumentAreChecked()
+    {
+        // an IRI the document uses only as a predicate is part of it too (Java's containsResource), here with a type
+        // that only the graph with inferences holds
+        var doc = PassDocument.Parse(ApiTests.Ttl + "<http://example.org/m#A> <http://example.org/m#Linked> <http://example.org/m#E> .",
+            new ParseOptions { Format = RdfFormat.Turtle });
+        var graph = doc.Graph;
+        typeof(PassGraph).GetField("readOnly", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .SetValue(graph, false);
+        graph.Add(RdfTerm.Iri("http://example.org/m#Linked"), RdfTerm.Iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type"),
+            RdfTerm.Iri(StandardPass.Transition));
+        var rules = doc.Validate().Issues.Where(i => i.ElementIri == "http://example.org/m#Linked").Select(i => i.Rule).ToList();
+        CollectionAssert.Contains(rules, "transition-source");
+    }
+
+    [TestMethod]
+    public void IrisAreSplitAsJenaDoes()
+    {
+        Assert.AreEqual("FullySpecifiedSubject", Internal.Text.JenaLocalName(StandardPass.NS + "FullySpecifiedSubject"));
+        Assert.AreEqual(StandardPass.NS + "1", Internal.Text.JenaNamespace(StandardPass.NS + "1Subject"));
+        Assert.AreEqual("Subject", Internal.Text.JenaLocalName(StandardPass.NS + "1Subject"));
+        Assert.AreEqual("Specified", Internal.Text.JenaLocalName(StandardPass.NS + "Fully%20Specified"));
+        Assert.AreEqual("Sub-ject.v2", Internal.Text.JenaLocalName(StandardPass.NS + "Sub-ject.v2"));
+        Assert.AreEqual("_9", Internal.Text.JenaLocalName(StandardPass.NS + "_9"));
+        Assert.AreEqual((char)0xDC + "ber", Internal.Text.JenaLocalName("http://x/ns#" + (char)0xDC + "ber"));
+        Assert.AreEqual("bc", Internal.Text.JenaLocalName("http://example.org/a/%41bc"));
+        Assert.AreEqual("", Internal.Text.JenaLocalName("http://example.org/x%2"));
+        Assert.AreEqual("", Internal.Text.JenaLocalName("http://example.org/9"));
+        Assert.AreEqual("urn:x:1", Internal.Text.JenaNamespace("urn:x:1"));
+        Assert.AreEqual("e", Internal.Text.JenaLocalName("mailto:me"));
+    }
+
+    [TestMethod]
+    public void TiesAreOrderedByMessageInUtf16CodeUnits()
+    {
+        var issues = ApiTests.ParseTtl().Validate().Issues;
+        for (var i = 1; i < issues.Count; i++)
+        {
+            var (a, b) = (issues[i - 1], issues[i]);
+            if (a.Severity == b.Severity && a.Rule == b.Rule && a.ElementIri == b.ElementIri)
+            {
+                Assert.IsTrue(string.CompareOrdinal(a.Message, b.Message) <= 0, $"{a.Message} before {b.Message}");
+            }
+        }
+    }
+
     private static string TtlText() => ApiTests.Ttl;
 }
