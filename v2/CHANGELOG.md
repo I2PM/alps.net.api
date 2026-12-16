@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.1 (unreleased)
+## 1.1.1 (2026-12-16)
 
 The first release of the new library, and the successor of alps.net.api 0.9.x under the same NuGet package id
 (`alps.net.api`). It is a rewrite from scratch with a new API in the namespace `Alps.Api`; nothing of 0.9.x's API is
