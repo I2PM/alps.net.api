@@ -1,22 +1,40 @@
 # alps.net.api
 
-This C# library provides the functionality to create and modify in-memory PASS process models.
-These models might either be imported from an ontology (given in the owl/rdf format) or created from scratch.
+C# libraries to load, inspect, edit, validate, simulate and save **subject-oriented process models** in the PASS
+standard: the [Standard PASS ontology](https://github.com/I2PM/Standard-PASS-Ontology), extended by the
+[Abstract Layered PASS ontology (ALPS_ONT)](https://github.com/MatthesElstermann/ALPS_ONT).
 
-The library currently supports the [Standard PASS](https://github.com/I2PM/Standard-PASS-Ontology) as well as the Abstract Layered PASS created by Matthes Elstermann.
-For more information have a look at the [wiki pages](https://github.com/I2PM/alps.net.api/wiki) or at the HTML/XML doc inside the classes (reason why the project mostly consists of html code).
+This repository holds two libraries:
 
-A library with the name of this repository is also published in the NuGet store and available for download.
-Currently the library is targeting .NET Core 3.1 (netcoreapp3.1) as well as .NET Framework 4.8 (net48)
+| Folder | Library | State |
+|---|---|---|
+| [`v2/`](v2/README.md) | **Alps.Api 1.1.1** (package `alps.net.api` 1.1.1, namespace `Alps.Api`) | current; netstandard2.0 and net8.0, tested on .NET Framework 4.8 |
+| [`alps .net api/`](alps%20.net%20api) | alps.net.api 0.9.x (namespace `alps.net.api`) | the earlier library, no longer developed |
 
-## Supported Functionality
-- Subject oriented in-memory modeling in C#
-- Import models from OWL/RDF formatted files
-  - Dynamic import supporting own OntologyClass definitions
-  - Dynamic import supporting own C# class extensions
-- Model modification by editing underlying triple store graph
-- Export models to OWL/RDF formatted files
+## The current library: v2
 
-## Desired future functionality
-- Support for running ontology reasoners at runtime
-- Support for using remote triple store graphs as model data backend
+**[v2/README.md](v2/README.md)** describes it: installation, a quick start, the API, validation, snapshots, SiSi and
+the model check. It is the .NET counterpart of [alps.java.api](https://github.com/I2PM/alps.java.api),
+[alps.python.api](https://github.com/I2PM/alps.python.api),
+[alps.typescript.api](https://github.com/I2PM/alps.typescript.api) and
+[alps.rust.api](https://github.com/I2PM/alps.rust.api): all of them give exactly the same results on the shared
+conformance suite, [alps.conformance](https://github.com/I2PM/alps.conformance), which the CI checks on every push.
+
+Version 1.1.1 is on the [releases page](https://github.com/I2PM/alps.net.api/releases/tag/v1.1.1), with the NuGet
+package `alps.net.api.1.1.1.nupkg` (see [Installing](v2/README.md#installing)).
+
+## The earlier library: 0.9.x
+
+alps.net.api 0.9.x (by Lukas Gnad, Tom Skirde and others; NuGet `alps.net.api` 0.9.1.7) provided in-memory PASS process
+models that could be imported from OWL/RDF or created from scratch, with dynamic import of own ontology classes and C#
+class extensions, editing through the underlying triple store graph, and export to OWL/RDF. It targeted .NET Core 3.1
+and .NET Framework 4.8; the [wiki](https://github.com/I2PM/alps.net.api/wiki) describes it.
+
+Its code stays in the folder `alps .net api/` and on the branch [`0.9.x`](https://github.com/I2PM/alps.net.api/tree/0.9.x),
+with the releases [v0.9.1.7](https://github.com/I2PM/alps.net.api/releases/tag/v0.9.1.7) and earlier. The new library
+is a separate API (namespace `Alps.Api` instead of `alps.net.api`): both can be used side by side while moving over.
+The package id stays `alps.net.api`; version 1.x is the new library.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
