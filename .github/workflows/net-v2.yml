@@ -1,0 +1,58 @@
+# Build and test alps.net.api v2 (folder v2/, the Alps.Api library) against the shared conformance suite
+# (alps.conformance), on .NET 8 and on .NET Framework 4.8 (Windows only). The suite is checked out next to this
+# repository, where the tests look for it; ALPS_CONFORMANCE names it explicitly. The real models of
+# RealModelsTests.cs are not available here (ALPS_COMPARE is not set), so that test is skipped.
+# The 0.9.x library in "alps .net api" is not built here.
+name: .NET v2
+
+on:
+  push:
+    paths:
+      - 'v2/**'
+      - '.github/workflows/net-v2.yml'
+  pull_request:
+    paths:
+      - 'v2/**'
+      - '.github/workflows/net-v2.yml'
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            framework: net8.0
+          - os: windows-latest
+            framework: net48
+          - os: ubuntu-latest
+            framework: net8.0
+    env:
+      ALPS_CONFORMANCE: ${{ github.workspace }}/alps.conformance
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: alps.net.api
+      - uses: actions/checkout@v4
+        with:
+          repository: I2PM/alps.conformance
+          path: alps.conformance
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Conformance suite present
+        shell: bash
+        run: test -f "$ALPS_CONFORMANCE/FORMAT.md"
+      - name: Build
+        working-directory: alps.net.api/v2
+        run: dotnet build -c Release
+      - name: Test (${{ matrix.framework }})
+        working-directory: alps.net.api/v2
+        run: dotnet test -c Release --no-build -f ${{ matrix.framework }}
+      - name: Package
+        if: matrix.os == 'windows-latest' && matrix.framework == 'net8.0'
+        working-directory: alps.net.api/v2
+        run: dotnet pack -c Release --no-build src/Alps.Api -o ${{ runner.temp }}/package
