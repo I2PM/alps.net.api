@@ -64,8 +64,8 @@ namespace Alps.Api.Internal
             var match = XmlEncoding.Match(head.ToString());
             if (match.Success)
             {
-                var encoding = EncodingFor(match.Groups[1].Value);
-                if (encoding != null) return encoding.GetString(data);
+                var decoded = DecodeAs(match.Groups[1].Value, data);
+                if (decoded != null) return decoded;
             }
             return Utf8(data, 0);
         }
@@ -76,40 +76,56 @@ namespace Alps.Api.Internal
 
         private static string Utf8(byte[] data, int start) => new UTF8Encoding(false, false).GetString(data, start, data.Length - start);
 
-        /// <summary>The encoding a label names, as the WHATWG encoding standard (JavaScript's TextDecoder) reads it.</summary>
-        private static Encoding? EncodingFor(string label)
+        // Java's names and aliases of the encodings it decodes (lowercase); other names go to Encoding.GetEncoding
+        private static readonly HashSet<string> Utf8Names = new HashSet<string> { "utf-8", "utf8", "unicode-1-1-utf-8" };
+        private static readonly HashSet<string> Utf16BeNames = new HashSet<string>
+        {
+            "utf-16", "utf_16", "utf16", "unicode", "unicodebig", "utf-16be", "utf_16be", "x-utf-16be", "iso-10646-ucs-2",
+            "unicodebigunmarked",
+        };
+        private static readonly HashSet<string> Utf16LeNames = new HashSet<string> { "utf-16le", "utf_16le", "x-utf-16le", "unicodelittleunmarked" };
+        private static readonly HashSet<string> Latin1Names = new HashSet<string>
+        {
+            "iso-8859-1", "iso8859_1", "iso_8859_1", "iso_8859-1", "iso8859-1", "8859_1", "latin1", "l1", "ibm819", "ibm-819",
+            "cp819", "csisolatin1", "819", "iso-ir-100", "iso_8859-1:1987",
+        };
+        private static readonly HashSet<string> AsciiNames = new HashSet<string>
+        {
+            "us-ascii", "ascii", "iso646-us", "us", "cp367", "ibm367", "csascii", "default", "646", "iso_646.irv:1983",
+            "ansi_x3.4-1968", "ansi_x3.4-1986", "iso_646.irv:1991", "iso-ir-6",
+        };
+        private static readonly HashSet<string> Windows1252Names = new HashSet<string> { "windows-1252", "cp1252", "cp5348", "ibm-1252", "ibm1252" };
+
+        // as Java's windows-1252: the five unassigned bytes become U+FFFD
+        private static readonly char[] Windows1252High =
+        {
+            (char)0x20AC, (char)0xFFFD, (char)0x201A, (char)0x0192, (char)0x201E, (char)0x2026, (char)0x2020, (char)0x2021,
+            (char)0x02C6, (char)0x2030, (char)0x0160, (char)0x2039, (char)0x0152, (char)0xFFFD, (char)0x017D, (char)0xFFFD,
+            (char)0xFFFD, (char)0x2018, (char)0x2019, (char)0x201C, (char)0x201D, (char)0x2022, (char)0x2013, (char)0x2014,
+            (char)0x02DC, (char)0x2122, (char)0x0161, (char)0x203A, (char)0x0153, (char)0xFFFD, (char)0x017E, (char)0x0178,
+        };
+
+        /// <summary>
+        /// Text in the encoding a label names, decoded as Java decodes it: ISO-8859-1 maps every byte to the same code
+        /// point, US-ASCII and windows-1252 turn unassigned bytes into U+FFFD, UTF-16 without a byte order mark is
+        /// big-endian. Null for an encoding that is not known: the text is then read as UTF-8.
+        /// </summary>
+        private static string? DecodeAs(string label, byte[] data)
         {
             var l = label.Trim().ToLowerInvariant();
+            if (Utf8Names.Contains(l)) return Utf8(data, 0);
+            if (Utf16BeNames.Contains(l)) return new UnicodeEncoding(true, false).GetString(data);
+            if (Utf16LeNames.Contains(l)) return new UnicodeEncoding(false, false).GetString(data);
+            if (Latin1Names.Contains(l)) return SingleBytes(data, b => (char)b);
+            if (AsciiNames.Contains(l)) return SingleBytes(data, b => b < 0x80 ? (char)b : (char)0xFFFD);
+            if (Windows1252Names.Contains(l)) return SingleBytes(data, b => b >= 0x80 && b < 0xA0 ? Windows1252High[b - 0x80] : (char)b);
             try
             {
-                switch (l)
-                {
-                    case "utf-8":
-                    case "utf8":
-                    case "unicode-1-1-utf-8":
-                        return new UTF8Encoding(false, false);
-                    case "utf-16":
-                    case "utf-16le":
-                    case "unicode":
-                        return new UnicodeEncoding(false, false);
-                    case "utf-16be":
-                        return new UnicodeEncoding(true, false);
-                    case "iso-8859-1":
-                    case "latin1":
-                    case "l1":
-                    case "us-ascii":
-                    case "ascii":
-                    case "iso_8859-1":
-                    case "cp1252":
-                    case "windows-1252":
-                        return Windows1252();
-                    default:
-                        return Encoding.GetEncoding(l);
-                }
+                return Encoding.GetEncoding(l).GetString(data);
             }
             catch (ArgumentException)
             {
-                return null; // unknown encoding: keep UTF-8
+                return null;
             }
             catch (NotSupportedException)
             {
@@ -117,16 +133,11 @@ namespace Alps.Api.Internal
             }
         }
 
-        private static Encoding Windows1252()
+        private static string SingleBytes(byte[] data, Func<byte, char> map)
         {
-            try
-            {
-                return Encoding.GetEncoding(1252);
-            }
-            catch (Exception)
-            {
-                return Encoding.GetEncoding("iso-8859-1"); // without code pages (netstandard2.0 on .NET Framework has them)
-            }
+            var chars = new char[data.Length];
+            for (var i = 0; i < data.Length; i++) chars[i] = map(data[i]);
+            return new string(chars);
         }
 
         /// <summary>Percent-encodes the characters that make an IRI invalid; leaves entity and character references alone.</summary>

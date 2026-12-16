@@ -23,8 +23,10 @@ namespace Alps.Api.Internal
                 var store = new TripleStore();
                 var options = new JsonLdProcessorOptions { Base = new Uri(baseIri) };
                 new JsonLdParser(options).Load(store, new StringReader(text));
+                // as Java: only the default graph (named graphs are ignored)
                 foreach (var graph in store.Graphs)
                 {
+                    if (graph.Name != null) continue;
                     foreach (var t in graph.Triples) result.Add(converter.Triple(t));
                 }
                 return result;
