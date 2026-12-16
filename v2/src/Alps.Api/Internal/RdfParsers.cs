@@ -39,6 +39,8 @@ namespace Alps.Api.Internal
                 _ => new RdfXmlParser(),
             };
             reader.Load(g, new StringReader(text));
+            // Turtle and RDF/XML: IRIs as written and resolved, not as System.Uri normalizes them
+            if (format != RdfFormat.NTriples) converter.Iris = RawIris.Of(text, format, baseIri);
             foreach (var t in g.Triples) result.Add(converter.Triple(t));
             return result;
         }
@@ -66,6 +68,10 @@ namespace Alps.Api.Internal
         {
             private readonly Dictionary<INode, RdfTerm> cache = new Dictionary<INode, RdfTerm>();
 
+            public RawIris? Iris { get; set; }
+
+            private string Iri(Uri uri) => Iris?.Restore(uri.OriginalString) ?? uri.OriginalString;
+
             public RdfTriple Triple(Triple t) => new RdfTriple(Term(t.Subject), Term(t.Predicate), Term(t.Object));
 
             private RdfTerm Term(INode node)
@@ -74,14 +80,14 @@ namespace Alps.Api.Internal
                 switch (node)
                 {
                     case IUriNode u:
-                        term = RdfTerm.Iri(u.Uri.OriginalString);
+                        term = RdfTerm.Iri(Iri(u.Uri));
                         break;
                     case IBlankNode b:
                         term = RdfTerm.BlankNode(b.InternalID);
                         break;
                     case ILiteralNode l:
                         term = !string.IsNullOrEmpty(l.Language) ? RdfTerm.LangLiteral(l.Value, l.Language)
-                            : RdfTerm.Literal(l.Value, l.DataType?.OriginalString);
+                            : RdfTerm.Literal(l.Value, l.DataType == null ? null : Iri(l.DataType));
                         break;
                     default:
                         throw new UnreadableDocumentException($"Unsupported RDF node: {node}");
