@@ -145,8 +145,10 @@ namespace Alps.Api
                 throw new UnreadableDocumentException($"Not a readable {formatName} document: {name}: {e.Message}", e);
             }
             var raw = new PassGraph(triples);
-            // lines of invalid literals are searched in the text as written: repaired JSON-LD is written anew
-            issues.AddRange(LiteralCheck.Check(raw.Triples, format == RdfFormat.JsonLd ? text : source));
+            // lines of invalid literals as the reference names them: Turtle and RDF/XML from a scan of the text; else,
+            // and for what the scan cannot place, searched in the text as written (repaired JSON-LD is written anew)
+            var literalLines = LiteralLines.Find(format.Value, source, raw.Triples);
+            issues.AddRange(LiteralCheck.Check(raw.Triples, format == RdfFormat.JsonLd ? text : source, literalLines));
             foreach (var issue in issues) options.OnIssue?.Invoke(issue);
             if (issues.Count > 0)
             {

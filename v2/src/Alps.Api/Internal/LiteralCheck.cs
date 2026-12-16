@@ -87,8 +87,11 @@ namespace Alps.Api.Internal
             return !Patterns.TryGetValue(datatype, out var pattern) || pattern.IsMatch(value);
         }
 
-        /// <summary>One issue per distinct (value, datatype), ordered by line.</summary>
-        public static List<LoadIssue> Check(IEnumerable<RdfTriple> triples, string? sourceText)
+        /// <summary>
+        /// One issue per distinct (value, datatype), ordered by line. The line of a value is the one the scan of the
+        /// text placed (<see cref="LiteralLines"/>), else that of its first occurrence in the source text.
+        /// </summary>
+        public static List<LoadIssue> Check(IEnumerable<RdfTriple> triples, string? sourceText, IReadOnlyDictionary<string, int>? literalLines = null)
         {
             var found = new Dictionary<(string, string), Found>();
             var order = new List<(string, string)>();
@@ -110,7 +113,8 @@ namespace Alps.Api.Internal
                 }
                 entry.Count++;
             }
-            var issues = order.Select(k => found[k]).Select(f => new LoadIssue(LoadIssueKind.LiteralInvalid, LineOf(sourceText, f.Value),
+            var issues = order.Select(k => found[k]).Select(f => new LoadIssue(LoadIssueKind.LiteralInvalid,
+                literalLines != null && literalLines.TryGetValue(f.Value, out var line) ? line : LineOf(sourceText, f.Value),
                 f.Value, "", f.Count, $"for {ShortName(f.Datatype)} in {f.Property} of {f.Element}")).ToList();
             return issues.Select((issue, i) => (issue, i))
                 .OrderBy(x => x.issue.Line == 0 ? 1_000_000_000 : x.issue.Line)
