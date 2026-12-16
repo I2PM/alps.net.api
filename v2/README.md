@@ -22,9 +22,15 @@ models it reads and writes are the same OWL files. 0.9.x stays available on NuGe
 
 ## Installing
 
+The package `alps.net.api.1.1.1.nupkg` is attached to the
+[GitHub release v1.1.1](https://github.com/I2PM/alps.net.api/releases/tag/v1.1.1). Put it in a folder and use that
+folder as a package source:
+
 ```sh
-dotnet add package alps.net.api --version 1.1.1
+dotnet add package alps.net.api --version 1.1.1 --source path/to/folder
 ```
+
+(Once the package is on nuget.org, `dotnet add package alps.net.api --version 1.1.1` is enough.)
 
 The package targets **netstandard2.0** (usable from .NET Framework 4.8, for example in Visio add-ins, and is tested
 there) and **net8.0**. It depends on dotNetRDF.Core 3.0.0 and Microsoft.Extensions.Logging.Abstractions.
