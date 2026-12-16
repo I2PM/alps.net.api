@@ -8,13 +8,26 @@ counterpart of [alps.java.api](https://github.com/I2PM/alps.java.api),
 [alps.typescript.api](https://github.com/I2PM/alps.typescript.api), built on
 [dotNetRDF](https://dotnetrdf.org/).
 
-This is a new major version, written from scratch alongside alps.net.api 0.9.x (the `alps .net api` folder of this
-repository and the package on NuGet). 0.9.x stays as it is; v2 has its own namespace (`Alps.Api`) and assembly
-(`Alps.Api.dll`), so both can be used side by side while moving over.
+> **Version 1.1.1**, named after Standard PASS 1.1.0, which it implements together with ALPS 0.9.0, and released
+> together with alps.java.api 1.1.1, whose results it gives on the shared conformance suite. See
+> [CHANGELOG.md](CHANGELOG.md).
 
-> **Status: in development (0.1.0-dev), not released.** Loading, inference, the typed views, editing, saving,
-> validation, snapshots, SiSi and the model check work, and give exactly the results of the reference on the shared
-> conformance suite and on 30 real models. The API may still change.
+### Relation to alps.net.api 0.9.x
+
+This library is the successor of alps.net.api 0.9.x and is published under the same NuGet package id,
+`alps.net.api`, as a new major version: a rewrite from scratch with a new API in the namespace `Alps.Api` (assembly
+`Alps.Api.dll`). Code written for 0.9.x (namespaces `alps.net.api.*`) does not compile against it unchanged; the
+models it reads and writes are the same OWL files. 0.9.x stays available on NuGet (0.9.1.7) and in the
+`alps .net api` folder of this repository; a project that is not ready to move stays on `0.9.*`.
+
+## Installing
+
+```sh
+dotnet add package alps.net.api --version 1.1.1
+```
+
+The package targets **netstandard2.0** (usable from .NET Framework 4.8, for example in Visio add-ins, and is tested
+there) and **net8.0**. It depends on dotNetRDF.Core 3.0.0 and Microsoft.Extensions.Logging.Abstractions.
 
 ## Quick start
 
@@ -122,16 +135,25 @@ SiSi's `Severity` (`Note`, `Warning`, `Error`) is a different type than the vali
 
 `tests/Alps.Api.Tests/ConformanceTests.cs` checks the library against the shared conformance suite,
 [alps.conformance](https://github.com/I2PM/alps.conformance) (found next to this repository or through
-`ALPS_CONFORMANCE`): for each of its 28 models how it reads, its load issues, its validation findings, its snapshot,
+`ALPS_CONFORMANCE`): for each of its 40 models how it reads, its load issues, its validation findings, its snapshot,
 its SiSi reports (`subjects.csv`, `end-states.csv`, `findings.csv`) and its model check (`model-check.json`, and
 `model-check-validated.json` with a reused validation), and the statements every editing scenario saves. Every file of
 the reference must be produced and equal byte for byte. `RealModelsTests.cs` does the same for folders of real models
-(see the comment in the file); on 2026-12-10 all 30 real models read, validate, snapshot, simulate and check the same
-as in Java.
+(see the comment in the file); on 2026-12-16 all 30 real models read, validate, snapshot, simulate and check the same
+as in Java 1.1.1. The suite runs in CI (`.github/workflows/net-v2.yml`) on .NET 8 and .NET Framework 4.8.
 
-Known difference: dotNetRDF lowercases language tags (`@de-DE` becomes `@de-de`), also in Turtle, so a saved file
-can differ from what the other libraries write in the case of its language tags. Language tags are case-insensitive in
-RDF, so the statements mean the same.
+Known differences (none of them occurs in the suite or the real models):
+
+- dotNetRDF lowercases language tags (`@de-DE` becomes `@de-de`), also in Turtle, so a saved file can differ from
+  what the other libraries write in the case of its language tags. Language tags are case-insensitive in RDF, so the
+  statements mean the same.
+- RDF/XML in UTF-8, UTF-16 and the common single-byte charsets (ISO-8859-x, windows-125x, KOI8, DOS and Mac code
+  pages) is decoded exactly as Java decodes it. Other charsets that a file may declare (such as Shift_JIS or GBK) are
+  decoded by .NET, which can differ from Java in rarely used bytes.
+- dotNetRDF normalizes IRIs in Turtle and RDF/XML through `System.Uri` (non-ASCII characters percent-encoded, host
+  lowercased, ...); the library maps them back to the IRIs as written, resolved as in Jena. Only if one document
+  writes two IRIs that differ just in such a normalization (`http://X.org/a` and `http://x.org/a`, or `#%C3%9C` and
+  `#Ü`) can they be read in dotNetRDF's form, where Jena keeps them apart.
 
 ## Development
 
@@ -141,13 +163,15 @@ dotnet test                      # unit tests and the conformance suite, on .NET
 dotnet test -f net48 -- RunConfiguration.TargetPlatform=x86   # .NET Framework in a 32-bit process, as in 32-bit Office
 ALPS_COMPARE="<models>=<expected>;..." dotnet test --filter RealModels   # real models, see RealModelsTests.cs
 node tools/generate.mjs          # after replacing an ontology or the shapes in resources/
+java tools/JavaCharsets.java     # Java's tables of single-byte charsets (Generated/JavaCharsets.cs)
+dotnet pack -c Release src/Alps.Api   # the NuGet package
 ```
 
 Requires the .NET 8 SDK; the .NET Framework 4.8 tests need Windows with the .NET Framework 4.8 targeting pack
 (installed with Visual Studio or the .NET Framework 4.8 Developer Pack). The library targets **netstandard2.0** and
 **net8.0**, so it can be used from .NET 8 and later as well as from .NET Framework 4.8 (for example in Visio
-add-ins). On 2026-12-10 all tests and the 30 real models passed on .NET 8, on .NET Framework 4.8.1 in 64-bit and in
-32-bit, with results identical to Java. The conversions between numbers and text that SiSi needs Java-identical are
+add-ins). On 2026-12-16 all tests and the 30 real models passed on .NET 8 and on .NET Framework 4.8.1, with results
+identical to Java (32-bit .NET Framework was last checked on 2026-12-10). The conversions between numbers and text that SiSi needs Java-identical are
 computed exactly, as .NET Framework's own (`double.Parse`, the `"R"` format) are not always exact.
 
 ## Related projects

@@ -5,13 +5,28 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Alps.Api</RootNamespace>
     <AssemblyName>Alps.Api</AssemblyName>
-    <Version>0.1.0-dev</Version>
+    <Version>1.1.1</Version>
+    <PackageId>alps.net.api</PackageId>
+    <Authors>Matthes Elstermann</Authors>
+    <Company>I2PM</Company>
+    <Product>alps.net.api</Product>
+    <Description>Load, inspect, edit, validate, simulate and save subject-oriented process models (PASS, Standard PASS ontology and Abstract Layered PASS). A new major version of alps.net.api with a new API (namespace Alps.Api), the .NET counterpart of alps.java.api with identical results on the shared conformance suite; includes validation, snapshots, SiSi and the model check of the ALPS Visio add-in.</Description>
+    <PackageTags>pass;alps;s-bpm;subject-oriented;bpm;process-model;ontology;owl;rdf</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Copyright>Copyright (c) 2022 I2PM</Copyright>
+    <PackageProjectUrl>https://github.com/I2PM/alps.net.api</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/I2PM/alps.net.api</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="dotNetRdf.Core" Version="3.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Alps.Api.Tests" />

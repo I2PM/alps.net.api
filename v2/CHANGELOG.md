@@ -1,0 +1,50 @@
+# Changelog
+
+## 1.1.1 (unreleased)
+
+The first release of the new library, and the successor of alps.net.api 0.9.x under the same NuGet package id
+(`alps.net.api`). It is a rewrite from scratch with a new API in the namespace `Alps.Api`; nothing of 0.9.x's API is
+compatible, and 0.9.x stays available (folder `alps .net api` of this repository, NuGet 0.9.1.7). The version
+follows alps.java.api 1.1.1, whose results it gives on the shared conformance suite,
+[alps.conformance](https://github.com/I2PM/alps.conformance) (40 models and every editing scenario, byte for byte),
+and on 30 real models.
+
+- Load and save RDF/XML, JSON-LD, Turtle and N-Triples; RDF/XML and JSON-LD are told apart by content. dotNetRDF
+  only parses: the library keeps its own graph, so IRIs and literals keep their exact lexical forms.
+- Typed views for process models, layers, subjects, behaviors, states, transitions, conditions, message exchanges
+  and message specifications, with kinds (enums) for their variants and C# names (`kind.ToConstantName()` gives the
+  names of the other libraries).
+- Reading through inference over the bundled Standard PASS 1.1.0 and ALPS 0.9.0 ontologies: class and property
+  hierarchies and every inverse property, so links read from both ends. The inferences are kept up to date edit by
+  edit (3,000 states created in about 0.4 s, 1,000 deletions in 0.2 s).
+- Editing that keeps the model consistent, and cascading delete. Saving writes links in both directions by default
+  (`Links.AsStated` for exact round trips).
+- Tolerant loading: invalid IRIs are repaired the same way as in the other libraries and reported (or refused with
+  `IriHandling.Strict`); literals that do not match their datatype are kept and reported, on the line Java names.
+- Validation (`doc.Validate()`): structure (the bundled SHACL shapes), contradictions, link types, behavior and
+  interaction checks, with Java's rules, severities and messages; reused while the document is unchanged
+  (`Revision`, `CurrentValidation`); optionally on load or before saving.
+- Snapshots (`model.Snapshot()`): immutable linked copies for fast runtime use, with timeouts read like Java's
+  `Duration`.
+- SiSi (`Alps.Api.Sisi`): the time, chance and cost simulation of the ALPS Visio add-in, with reports as text, CSV and
+  HTML, and the add-in's model check (`ModelCheck`) with sections, advice and JSON. Java's number formatting and
+  arithmetic are reproduced, so the numbers agree to the last digit.
+- Logging through Microsoft.Extensions.Logging (`AlpsLogging.LoggerFactory`).
+- Targets netstandard2.0 and net8.0; tested on .NET 8 and on .NET Framework 4.8.1 (64-bit and 32-bit, as in Visio
+  add-ins). Number conversions are computed exactly, as .NET Framework's `double.Parse` and `"R"` format are not
+  always correctly rounded or shortest.
+
+Differences from Java that the conformance suite found while the library was written, all fixed:
+
+- RDF/XML is decoded as Java decodes it: ISO-8859-1, US-ASCII and UTF-16 without a byte order mark (big-endian),
+  and the common single-byte charsets (ISO-8859-x, windows-125x, KOI8, DOS and Mac code pages) with Java's tables,
+  so unassigned bytes become U+FFFD; .NET's code pages pass them through or map some bytes differently.
+- IRIs in Turtle and RDF/XML are read as written and resolved as in Jena; dotNetRDF's `System.Uri` percent-encoded
+  non-ASCII characters (`#ÜberSubject`), lowercased hosts and dropped default ports.
+- JSON-LD: only the default graph is read; named graphs were merged in.
+- Durations as Java: Jena's limits of duration literals, and timeouts beyond the range of a Java `long` of seconds.
+- Invalid literals are reported on the line Java names: in Turtle where the literal starts, in RDF/XML where its
+  element ends, in repaired JSON-LD where the value is written.
+- Validation: findings that tie in severity, rule and element are ordered by message; IRIs are split into
+  namespace and local name as Jena does (an XML name at the end), so `…#1Subject` is not in the PASS namespace; an
+  element used only as a predicate still counts as part of the document.
