@@ -6,7 +6,7 @@ The first release of the new library, and the successor of alps.net.api 0.9.x un
 (`alps.net.api`). It is a rewrite from scratch with a new API in the namespace `Alps.Api`; nothing of 0.9.x's API is
 compatible, and 0.9.x stays available (folder `alps .net api` of this repository, NuGet 0.9.1.7). The version
 follows alps.java.api 1.1.1, whose results it gives on the shared conformance suite,
-[alps.conformance](https://github.com/I2PM/alps.conformance) (40 models and every editing scenario, byte for byte),
+[alps.conformance](https://github.com/I2PM/alps.conformance) (42 models and every editing scenario, byte for byte),
 and on 30 real models.
 
 - Load and save RDF/XML, JSON-LD, Turtle and N-Triples; RDF/XML and JSON-LD are told apart by content. dotNetRDF
@@ -42,6 +42,13 @@ Differences from Java that the conformance suite found while the library was wri
 - IRIs in Turtle and RDF/XML are read as written and resolved as in Jena; dotNetRDF's `System.Uri` percent-encoded
   non-ASCII characters (`#ÜberSubject`), lowercased hosts and dropped default ports.
 - JSON-LD: only the default graph is read; named graphs were merged in.
+- Language tags: any tag is read (dotNetRDF refused a whole RDF/XML document with a tag that is not well-formed
+  BCP 47, such as `x` or `en_US`), in Jena's case (`EN-us` becomes `en-US`, `zh-hant-tw` `zh-Hant-TW`; dotNetRDF
+  lowercased every tag). JSON-LD keeps exactly the values Jena keeps.
+- Labels: sorted by language tag, per tag the smallest text; `Label` is the first English one, else the untagged
+  one, else the first (the rule of all PASS libraries; Java's choice depended on the statement order).
+- Saving as RDF/XML is refused, as in Java, when a property IRI does not end in an XML name (`…/9`) or its namespace
+  is not one Jena accepts (`urn:x-props:`); the writer wrote XML that could not be read back.
 - Durations as Java: Jena's limits of duration literals, and timeouts beyond the range of a Java `long` of seconds.
 - Invalid literals are reported on the line Java names: in Turtle where the literal starts, in RDF/XML where its
   element ends, in repaired JSON-LD where the value is written.

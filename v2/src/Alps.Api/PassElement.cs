@@ -74,21 +74,26 @@ namespace Alps.Api
             set => SetString(StandardPass.hasModelComponentID, value);
         }
 
-        /// <summary>All labels (hasModelComponentLabel) by language tag ("" for none); per language the smallest text.</summary>
+        /// <summary>
+        /// All labels (hasModelComponentLabel) by language tag ("" for none; tags in Jena's case), in the order of the
+        /// tags (ordinal); per tag the smallest text (ordinal), as in all PASS libraries.
+        /// </summary>
         public IReadOnlyDictionary<string, string> Labels
         {
             get
             {
-                var result = new Dictionary<string, string>(StringComparer.Ordinal);
+                var smallest = new Dictionary<string, string>(StringComparer.Ordinal);
                 foreach (var l in LiteralsOf(StandardPass.hasModelComponentLabel).OrderBy(l => l.Value, StringComparer.Ordinal))
                 {
-                    if (!result.ContainsKey(l.Language)) result[l.Language] = l.Value;
+                    if (!smallest.ContainsKey(l.Language)) smallest[l.Language] = l.Value;
                 }
+                var result = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var p in smallest.OrderBy(p => p.Key, StringComparer.Ordinal)) result[p.Key] = p.Value;
                 return result;
             }
         }
 
-        /// <summary>The label to show: English if present, else untagged, else any.</summary>
+        /// <summary>The label to show: the first English one (tag en or en-*), else the untagged one, else the first.</summary>
         public string? Label
         {
             get

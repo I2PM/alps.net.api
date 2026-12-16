@@ -13,8 +13,33 @@ namespace Alps.Api.Internal
     internal static class RdfWriters
     {
         private const string RdfNs = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
-        private static readonly Regex XmlLocal = new Regex("^[A-Za-z_][A-Za-z0-9_.-]*\\z");
-        private static readonly Regex XmlLocalTail = new Regex("[A-Za-z_][A-Za-z0-9_.-]*\\z");
+        private static readonly Regex Urn = new Regex(
+            "^urn:(?![xX]-)[A-Za-z0-9][A-Za-z0-9-]{0,30}[A-Za-z0-9]:[^?#]+(?:\\?[+=][^#]*)?(?:#.*)?\\z", RegexOptions.Singleline);
+        private static readonly Regex HttpAuthority = new Regex("^https?://(?:[^@/?#]*@)?([^:/?#@]+|\\[[^\\]]*\\])(?::([0-9]*))?(?:[/?#]|\\z)");
+
+        /// <summary>
+        /// Whether Jena's RDF/XML writer takes an IRI as a namespace (its scheme-specific checks of IRI3986, as far as
+        /// they concern namespaces: http, https, urn and file in lower case; http(s) with a host; urn with a
+        /// namespace identifier of 2-32 characters, not starting with "x-", and a non-empty specific string).
+        /// </summary>
+        internal static bool IsRdfNamespace(string ns)
+        {
+            var colon = ns.IndexOf(':');
+            if (colon <= 0) return false;
+            var scheme = ns.Substring(0, colon);
+            switch (scheme.ToLowerInvariant())
+            {
+                case "http":
+                case "https":
+                    return scheme == scheme.ToLowerInvariant() && HttpAuthority.IsMatch(ns);
+                case "urn":
+                    return Urn.IsMatch(ns);
+                case "file":
+                    return scheme == "file";
+                default:
+                    return true;
+            }
+        }
         private static readonly Regex TurtleLocal = new Regex("^[A-Za-z_][A-Za-z0-9_-]*\\z");
 
         /// <summary>Writes a graph in a format.</summary>
@@ -219,16 +244,14 @@ namespace Alps.Api.Internal
             }
             (string, string) QName(string iri)
             {
-                var cut = Math.Max(iri.LastIndexOf('#'), iri.LastIndexOf('/')) + 1;
+                // split as Jena's RDF/XML writer does; refused where Jena refuses (the text could not be read back)
+                var cut = Text.JenaSplit(iri);
                 var ns = iri.Substring(0, cut);
                 var local = iri.Substring(cut);
-                if (!XmlLocal.IsMatch(local))
+                if (local.Length == 0)
                 {
-                    // the local part must be an XML name: move characters that are not into the namespace
-                    var m = XmlLocalTail.Match(local);
-                    var tail = m.Success ? m.Value : "";
-                    ns = iri.Substring(0, iri.Length - tail.Length);
-                    local = tail;
+                    throw new InvalidOperationException(
+                        $"Could not write the document as RDF_XML: the property <{iri}> does not end in an XML name");
                 }
                 if (!namespaces.TryGetValue(ns, out var prefix))
                 {
@@ -236,6 +259,13 @@ namespace Alps.Api.Internal
                     order.Add(ns);
                 }
                 return (prefix, local);
+            }
+            // as Jena: the namespaces of all properties are checked before any local name
+            var properties = triples.Select(t => t.Predicate.Value).Distinct().OrderBy(p => p, StringComparer.Ordinal).ToList();
+            foreach (var p in properties)
+            {
+                var ns = p.Substring(0, Text.JenaSplit(p));
+                if (!IsRdfNamespace(ns)) throw new InvalidOperationException($"Could not write the document as RDF_XML: Not an RDF IRI: <{ns}>");
             }
             var body = new StringBuilder();
             foreach (var group in triples.GroupBy(t => t.Subject))

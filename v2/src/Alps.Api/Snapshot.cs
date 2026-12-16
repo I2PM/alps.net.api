@@ -185,7 +185,7 @@ namespace Alps.Api
         /// <summary>The types stated in the model (not inferred ones), sorted.</summary>
         public IReadOnlyList<string> TypeIris { get; }
 
-        /// <summary>The label to show: English if present, else untagged, else any (the rule of <see cref="PassElement.Label"/>).</summary>
+        /// <summary>The label to show: the first English one (en or en-*), else the untagged one, else the first (as <see cref="PassElement.Label"/>).</summary>
         public string? Label
         {
             get

@@ -20,6 +20,7 @@ namespace Alps.Api.Internal
             var converter = new Converter();
             if (format == RdfFormat.JsonLd)
             {
+                converter.Languages = LanguageTags.ForJsonLd(ref text);
                 var store = new TripleStore();
                 var options = new JsonLdProcessorOptions { Base = new Uri(baseIri) };
                 new JsonLdParser(options).Load(store, new StringReader(text));
@@ -31,7 +32,9 @@ namespace Alps.Api.Internal
                 }
                 return result;
             }
-            var g = new Graph { BaseUri = new Uri(baseIri) };
+            // any language tag, as Jena reads it (dotNetRDF refuses tags that are not well-formed BCP 47)
+            var factory = new NodeFactory(new NodeFactoryOptions { ValidateLanguageSpecifiers = false });
+            var g = new Graph(null, factory) { BaseUri = new Uri(baseIri) };
             IRdfReader reader = format switch
             {
                 RdfFormat.Turtle => new TurtleParser(TurtleSyntax.W3C, false),
@@ -41,6 +44,7 @@ namespace Alps.Api.Internal
             reader.Load(g, new StringReader(text));
             // Turtle and RDF/XML: IRIs as written and resolved, not as System.Uri normalizes them
             if (format != RdfFormat.NTriples) converter.Iris = RawIris.Of(text, format, baseIri);
+            converter.Languages = LanguageTags.Of(text, format);
             foreach (var t in g.Triples) result.Add(converter.Triple(t));
             return result;
         }
@@ -70,6 +74,8 @@ namespace Alps.Api.Internal
 
             public RawIris? Iris { get; set; }
 
+            public LanguageTags? Languages { get; set; }
+
             private string Iri(Uri uri) => Iris?.Restore(uri.OriginalString) ?? uri.OriginalString;
 
             public RdfTriple Triple(Triple t) => new RdfTriple(Term(t.Subject), Term(t.Predicate), Term(t.Object));
@@ -86,7 +92,8 @@ namespace Alps.Api.Internal
                         term = RdfTerm.BlankNode(b.InternalID);
                         break;
                     case ILiteralNode l:
-                        term = !string.IsNullOrEmpty(l.Language) ? RdfTerm.LangLiteral(l.Value, l.Language)
+                        term = !string.IsNullOrEmpty(l.Language)
+                            ? RdfTerm.LangLiteral(l.Value, Languages?.Restore(l.Language) ?? LanguageTags.Format(l.Language))
                             : RdfTerm.Literal(l.Value, l.DataType == null ? null : Iri(l.DataType));
                         break;
                     default:

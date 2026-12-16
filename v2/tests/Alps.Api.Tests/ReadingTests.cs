@@ -108,4 +108,88 @@ public class ReadingTests
         CollectionAssert.AreEqual(new[] { "IRI_REPAIRED 4", "LITERAL_INVALID 9", "LITERAL_INVALID 11" },
             issues.Select(i => $"{i.Kind.ToConstantName()} {i.Line}").ToList());
     }
+
+    [TestMethod]
+    public void LanguageTagsAreFormattedAsJena()
+    {
+        // as Jena's LangTagX.formatLanguageTag gives them (checked against Jena on about 20,000 tags)
+        var cases = new[]
+        {
+            ("x", "x"), ("en_US", "en_US"), ("123", "123"), ("EN-us", "en-US"), ("de-DE-1996", "de-DE-1996"),
+            ("zh-hant-tw", "zh-Hant-TW"), ("x-private", "x-private"), ("i-KLINGON", "i-klingon"), ("ZH-min-NAN", "zh-min-nan"),
+            ("toolongprimarysubtag", "toolongprimarysubtag"), ("en-a-bbb-x-a-ccc", "en-a-bbb-x-a-ccc"), ("EN-latn-US", "en-Latn-US"),
+            ("sgn-be-fr", "sgn-BE-FR"), ("ZZ", "zz"), ("DE-A-XYZ", "de-a-xyz"), ("de-at", "de-AT"), ("en-US-x-Foo-BAR", "en-US-x-foo-bar"),
+            ("EN-419", "en-419"), ("ab-cdef-gh", "ab-Cdef-GH"), ("en-us-tOOlongsubtag", "en-US-toolongsubtag"),
+            ("ab-cde-fgh-ijk-LMNO", "ab-cde-fgh-ijk-Lmno"), ("en-a-bb-a-cc", "en-a-bb-a-cc"), ("0-x99x", "0-X99x"),
+            ("1-Bz", "1-BZ"), ("-ab", "-AB"), ("ab-", "ab-"), ("de-DE.utf8", "de-DE.utf8"), ("BE-a-abcdefghi-abcdefghi-latn",
+            "be-a-abcdefghi-abcdefghi-latn"), ("Latn-zh-ab1c", "latn-ZH-ab1c"), ("abcd-efg", "abcd-efg"),
+        };
+        foreach (var (tag, jena) in cases) Assert.AreEqual(jena, LanguageTags.Format(tag), tag);
+        // JSON-LD (Titanium) keeps only RFC 5646 well-formed tags, without the grandfathered ones
+        foreach (var kept in new[] { "en-US", "x-private", "en-a-bbb-x-a-ccc", "de-DE-1996", "en-a-bb-a-cc" })
+        {
+            Assert.IsTrue(LanguageTags.IsWellFormedForJsonLd(kept), kept);
+        }
+        foreach (var dropped in new[] { "x", "en_US", "123", "i-klingon", "sgn-BE-FR", "toolongprimarysubtag", "en-hant-latn", "en-ab1c" })
+        {
+            Assert.IsFalse(LanguageTags.IsWellFormedForJsonLd(dropped), dropped);
+        }
+    }
+
+    [TestMethod]
+    public void AnyLanguageTagIsReadInJenasCase()
+    {
+        string Tags(PassDocument doc) => string.Join(" ", doc.RawGraph.Triples.Where(t => t.Object.Language.Length > 0)
+            .OrderBy(t => t.Object.Value, System.StringComparer.Ordinal).Select(t => t.Object.Language));
+        var xml = "<?xml version='1.0'?><rdf:RDF xmlns:rdf='" + Rdf + "' xmlns:p='http://x/'><rdf:Description rdf:about='http://x/s'>"
+            + "<p:l xml:lang='x'>0</p:l><p:l xml:lang='en_US'>1</p:l><p:l xml:lang='EN-us'>2</p:l><p:l xml:lang='zh-hant-tw'>3</p:l>"
+            + "<p:l xml:lang='DE-A-XYZ'>4</p:l><p:l xml:lang='123'>5</p:l></rdf:Description></rdf:RDF>";
+        Assert.AreEqual("x en_US en-US zh-Hant-TW de-a-xyz 123", Tags(PassDocument.Parse(xml)));
+        var ttl = "<http://x/s> <http://x/p> \"0\"@x , \"1\"@toolongprimarysubtag , \"2\"@EN-us , \"3\"@i-KLINGON .";
+        Assert.AreEqual("x toolongprimarysubtag en-US i-klingon", Tags(PassDocument.Parse(ttl, new ParseOptions { Format = RdfFormat.Turtle })));
+        var nt = "<http://x/s> <http://x/p> \"0\"@DE-A-XYZ .\n<http://x/s> <http://x/p> \"1\"@x .\n";
+        Assert.AreEqual("de-a-xyz x", Tags(PassDocument.Parse(nt, new ParseOptions { Format = RdfFormat.NTriples })));
+        // JSON-LD: values with tags that are not well-formed are dropped, as in Jena (Titanium)
+        var json = "{\"@id\": \"http://x/s\", \"http://x/p\": [{\"@value\": \"0\", \"@language\": \"x\"},"
+            + " {\"@value\": \"1\", \"@language\": \"EN-us\"}, {\"@value\": \"2\", \"@language\": \"x-private\"},"
+            + " {\"@value\": \"3\", \"@language\": \"i-klingon\"}, {\"@value\": \"4\", \"@language\": \"en-a-bbb-x-a-ccc\"}]}";
+        Assert.AreEqual("en-US x-private en-a-bbb-x-a-ccc", Tags(PassDocument.Parse(json, new ParseOptions { Format = RdfFormat.JsonLd })));
+    }
+
+    [TestMethod]
+    public void RdfXmlIsRefusedForPropertiesWithoutAnXmlName()
+    {
+        // as Java: the namespaces are checked first ("Not an RDF IRI"), then the local names
+        var ttl = "<http://x/s> <http://example.org/props#1value> \"1\" ; <http://example.org/props/weight.v2> \"2\" .";
+        var ok = PassDocument.Parse(ttl, new ParseOptions { Format = RdfFormat.Turtle });
+        StringAssert.Contains(ok.Serialize(RdfFormat.RdfXml), "<ns");
+        var noName = PassDocument.Parse(ttl + " <http://x/s> <http://example.org/props/9> \"3\" .", new ParseOptions { Format = RdfFormat.Turtle });
+        var e = Assert.ThrowsException<System.InvalidOperationException>(() => noName.Serialize(RdfFormat.RdfXml));
+        StringAssert.Contains(e.Message, "<http://example.org/props/9>");
+        var urn = PassDocument.Parse(ttl + " <http://x/s> <http://example.org/props/9> \"3\" ; <urn:x-props:limit-5> \"4\" .",
+            new ParseOptions { Format = RdfFormat.Turtle });
+        e = Assert.ThrowsException<System.InvalidOperationException>(() => urn.Serialize(RdfFormat.RdfXml));
+        Assert.AreEqual("Could not write the document as RDF_XML: Not an RDF IRI: <urn:x-props:>", e.Message);
+        foreach (var format in new[] { RdfFormat.Turtle, RdfFormat.NTriples, RdfFormat.JsonLd }) Assert.IsTrue(urn.Serialize(format).Length > 0);
+        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), System.Guid.NewGuid() + ".owl");
+        Assert.ThrowsException<System.IO.IOException>(() => urn.Save(path));
+        Assert.IsFalse(System.IO.File.Exists(path), "nothing written");
+    }
+
+    [TestMethod]
+    public void NamespacesAreCheckedAsJena()
+    {
+        // what Jena's RDF/XML writer accepts as the namespace of a property (alps.java.api 1.1.1, Jena 6.3)
+        foreach (var ns in new[] { "http://x/", "urn:ab:c:", "urn:xy-ab:c:", "urn:ab:c?=x:", "urn:ab::", "urn:12:c:", "tag:x,2000:",
+            "file:///", "file:a/", "FTP:a/", "FOO:a/", "x:", "mailto:m", "uuid:1234-", "http://x/a?", "https://x.org:8080/", "http://[::1]/" })
+        {
+            Assert.IsTrue(RdfWriters.IsRdfNamespace(ns), ns);
+        }
+        foreach (var ns in new[] { "urn:x-props:", "urn:a:", "urn:", "urn:a/", "urn:a:b:", "urn:x-y:a:", "URN:ab:c:", "Urn:ab:c:",
+            "urn:-ab:c:", "urn:ab-:c:", "urn:ab:c?", "urn:ab:c?-x:", "http:", "https:", "http:///", "HTTP://x/", "Https://x/",
+            "File:a/", "http://x@/", "http://:80/", "http://x:abc/", "urn:abcdefghijklmnopqrstuvwxyz0123456789:c:" })
+        {
+            Assert.IsFalse(RdfWriters.IsRdfNamespace(ns), ns);
+        }
+    }
 }

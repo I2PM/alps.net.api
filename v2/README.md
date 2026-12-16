@@ -96,7 +96,9 @@ SiSi's `Severity` (`Note`, `Warning`, `Error`) is a different type than the vali
 
 ## Features
 
-- Load RDF/XML, JSON-LD, Turtle and N-Triples; RDF/XML and JSON-LD are told apart by content. Save in any of them.
+- Load RDF/XML, JSON-LD, Turtle and N-Triples; RDF/XML and JSON-LD are told apart by content. Save in any of them;
+  as in Java, RDF/XML is refused (with an error, nothing written) for a property IRI that does not end in an XML name
+  or whose namespace Jena does not accept (`urn:x-props:`).
 - Typed views for process models, layers, subjects, behaviors, states, transitions, conditions, message
   specifications and message exchanges, with kinds (enums) instead of a class per ontology class.
 - Reading through inference over the Standard PASS 1.1.0 and ALPS 0.9.0 ontologies (class and property
@@ -135,7 +137,7 @@ SiSi's `Severity` (`Note`, `Warning`, `Error`) is a different type than the vali
 
 `tests/Alps.Api.Tests/ConformanceTests.cs` checks the library against the shared conformance suite,
 [alps.conformance](https://github.com/I2PM/alps.conformance) (found next to this repository or through
-`ALPS_CONFORMANCE`): for each of its 40 models how it reads, its load issues, its validation findings, its snapshot,
+`ALPS_CONFORMANCE`): for each of its 42 models how it reads, its load issues, its validation findings, its snapshot,
 its SiSi reports (`subjects.csv`, `end-states.csv`, `findings.csv`) and its model check (`model-check.json`, and
 `model-check-validated.json` with a reused validation), and the statements every editing scenario saves. Every file of
 the reference must be produced and equal byte for byte. `RealModelsTests.cs` does the same for folders of real models
@@ -144,9 +146,11 @@ as in Java 1.1.1. The suite runs in CI (`.github/workflows/net-v2.yml`) on .NET 
 
 Known differences (none of them occurs in the suite or the real models):
 
-- dotNetRDF lowercases language tags (`@de-DE` becomes `@de-de`), also in Turtle, so a saved file can differ from
-  what the other libraries write in the case of its language tags. Language tags are case-insensitive in RDF, so the
-  statements mean the same.
+- Language tags are read as Jena reads them: any tag (also `x`, `en_US` or `123`, which dotNetRDF alone refuses), in
+  Jena's case (`EN-us` becomes `en-US`). In JSON-LD, as in Jena, a value whose tag is not well-formed is dropped;
+  only for tags used as keys of a language map (`@container: @language`) does dotNetRDF decide, which can differ.
+  If one document writes the same tag in two cases that Jena keeps apart (`en_US` and `EN_us`), both are read in the
+  case of the first.
 - RDF/XML in UTF-8, UTF-16 and the common single-byte charsets (ISO-8859-x, windows-125x, KOI8, DOS and Mac code
   pages) is decoded exactly as Java decodes it. Other charsets that a file may declare (such as Shift_JIS or GBK) are
   decoded by .NET, which can differ from Java in rarely used bytes.

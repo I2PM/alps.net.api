@@ -320,6 +320,10 @@ namespace Alps.Api
         /// The document in a format. By default links are written in both directions (see <see cref="Api.Links"/>);
         /// <see cref="Links.AsStated"/> writes exactly the document's statements.
         /// </summary>
+        /// <exception cref="InvalidOperationException">
+        /// The document cannot be written in this format, as in Java: RDF/XML needs every property IRI to end in an XML
+        /// name (split as Jena splits it) after a namespace Jena accepts, such as not <c>urn:x-props:</c>.
+        /// </exception>
         public string Serialize(RdfFormat format, Links links = Links.BothDirections)
         {
             var graph = links == Links.BothDirections ? Hierarchy.WithInverseLinks(raw, Hierarchy) : raw;
@@ -333,7 +337,10 @@ namespace Alps.Api
         /// <see cref="Api.ValidationOptions.RejectSaveWithErrors"/>, not saved if it has errors. The text is produced
         /// first, so a failure leaves an existing file intact.
         /// </summary>
-        /// <exception cref="IOException">Validation before saving found errors (or the file cannot be written).</exception>
+        /// <exception cref="IOException">
+        /// Validation before saving found errors, the document cannot be written in the format (see
+        /// <see cref="Serialize"/>; the file is then left as it was), or the file cannot be written.
+        /// </exception>
         public void Save(string path, SaveOptions? options = null)
         {
             var format = options?.Format ?? RdfFormats.FromFileName(path)
@@ -348,7 +355,15 @@ namespace Alps.Api
                     throw new IOException($"Not saved: validation found {report.Errors.Count} error(s)\n{report}");
                 }
             }
-            var text = Serialize(format, options?.Links ?? Links.BothDirections);
+            string text;
+            try
+            {
+                text = Serialize(format, options?.Links ?? Links.BothDirections);
+            }
+            catch (InvalidOperationException e)
+            {
+                throw new IOException(e.Message, e);
+            }
             File.WriteAllText(path, text, new UTF8Encoding(false));
         }
 
