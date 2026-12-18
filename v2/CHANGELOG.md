@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New: [Getting started](docs/GETTING_STARTED.md), a tutorial whose program and output a test keeps up to date.
+- The install instructions add the release folder as a package source, so the dependencies still come from nuget.org.
+
 ## 1.1.1 (2026-12-16)
 
 The first release of the new library, and the successor of alps.net.api 0.9.x under the same NuGet package id

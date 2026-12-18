@@ -19,6 +19,7 @@ the model check. It is the .NET counterpart of [alps.java.api](https://github.co
 [alps.typescript.api](https://github.com/I2PM/alps.typescript.api) and
 [alps.rust.api](https://github.com/I2PM/alps.rust.api): all of them give exactly the same results on the shared
 conformance suite, [alps.conformance](https://github.com/I2PM/alps.conformance), which the CI checks on every push.
+New to it? [Getting started](v2/docs/GETTING_STARTED.md) builds, checks and walks through a small model step by step.
 
 Version 1.1.1 is on the [releases page](https://github.com/I2PM/alps.net.api/releases/tag/v1.1.1), with the NuGet
 package `alps.net.api.1.1.1.nupkg` (see [Installing](v2/README.md#installing)).

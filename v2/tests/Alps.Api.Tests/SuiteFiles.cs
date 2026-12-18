@@ -30,7 +30,7 @@ public static class SuiteFiles
             new("snapshot.txt", Text(doc.ProcessModels.SelectMany(Snapshot))),
             new("validation.txt", Text(doc.Validate().Issues.Select(i => $"{i.Severity.ToConstantName()} {i.Rule} {i.ElementIri} | {OneLine(i.Message)}"))),
         };
-        var models = doc.ProcessModels.OrderBy(m => m.Iri, StringComparer.Ordinal).ToList();
+        var models = doc.ProcessModels;
         foreach (var m in models)
         {
             var folder = models.Count == 1 ? "sisi" : "sisi-" + Regex.Replace(Local(m.Id is { Length: > 0 } id ? id : m.Iri), "[^A-Za-z0-9_-]", "_");
@@ -132,10 +132,10 @@ public static class SuiteFiles
     private static string Iri(ElementSnapshot? e) => e?.Iri ?? "-";
 
     private static string Iris(IEnumerable<PassElement> list) =>
-        "[" + string.Join(",", list.Select(e => e.Iri).OrderBy(i => i, StringComparer.Ordinal)) + "]";
+        "[" + string.Join(",", list.Select(e => e.Iri)) + "]";
 
     private static string Iris(IEnumerable<ElementSnapshot> list) =>
-        "[" + string.Join(",", list.Select(e => e.Iri).OrderBy(i => i, StringComparer.Ordinal)) + "]";
+        "[" + string.Join(",", list.Select(e => e.Iri)) + "]";
 
     private static string Num(int? n) => n?.ToString(CultureInfo.InvariantCulture) ?? "-";
 

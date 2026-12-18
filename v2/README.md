@@ -12,6 +12,9 @@ counterpart of [alps.java.api](https://github.com/I2PM/alps.java.api),
 > together with alps.java.api 1.1.1, whose results it gives on the shared conformance suite. See
 > [CHANGELOG.md](CHANGELOG.md).
 
+**New to the library?** [Getting started](https://github.com/I2PM/alps.net.api/blob/main/v2/docs/GETTING_STARTED.md) builds, saves, loads, checks and walks through a
+small process model in about 15 minutes.
+
 ### Relation to alps.net.api 0.9.x
 
 This library is the successor of alps.net.api 0.9.x and is published under the same NuGet package id,
@@ -24,10 +27,11 @@ models it reads and writes are the same OWL files. 0.9.x stays available on NuGe
 
 The package `alps.net.api.1.1.1.nupkg` is attached to the
 [GitHub release v1.1.1](https://github.com/I2PM/alps.net.api/releases/tag/v1.1.1). Put it in a folder and use that
-folder as a package source:
+folder as a package source (its dependencies still come from nuget.org):
 
 ```sh
-dotnet add package alps.net.api --version 1.1.1 --source path/to/folder
+dotnet nuget add source path/to/folder --name alps-local
+dotnet add package alps.net.api --version 1.1.1
 ```
 
 (Once the package is on nuget.org, `dotnet add package alps.net.api --version 1.1.1` is enough.)
@@ -36,6 +40,8 @@ The package targets **netstandard2.0** (usable from .NET Framework 4.8, for exam
 there) and **net8.0**. It depends on dotNetRDF.Core 3.0.0 and Microsoft.Extensions.Logging.Abstractions.
 
 ## Quick start
+
+A longer introduction, step by step, is [Getting started](https://github.com/I2PM/alps.net.api/blob/main/v2/docs/GETTING_STARTED.md).
 
 ```csharp
 using Alps.Api;
