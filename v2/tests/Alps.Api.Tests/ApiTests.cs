@@ -101,6 +101,54 @@ public class ApiTests
     }
 
     [TestMethod]
+    public void NewLayersAndBehaviorsGetPriorities()
+    {
+        // As the PASS tools write it: layers numbered in creation order, behaviors 1
+        var doc = PassDocument.Create("http://example.org/new");
+        var model = doc.CreateProcessModel("Model");
+        var layer = model.CreateLayer("Base", LayerKind.Base);
+        Assert.AreEqual(1, layer.Priority);
+        Assert.AreEqual(2, model.CreateLayer("Extension", LayerKind.Extension).Priority);
+        layer.Priority = 7;
+        Assert.AreEqual(8, model.CreateLayer("Third").Priority);
+        var sbd = layer.CreateSubject("Customer").CreateBaseBehavior("SBD_Customer");
+        Assert.AreEqual(1, sbd.Priority);
+        Assert.AreEqual(1, layer.CreateSubject("Shop").CreateBehavior("Macro", BehaviorKind.Macro).Priority);
+        sbd.Priority = 3;
+        Assert.AreEqual(3, sbd.Priority);
+        var a = sbd.CreateState("A", StateKind.Do);
+        var b = sbd.CreateState("B", StateKind.Do);
+        b.IsEndState = true;
+        var sent = sbd.CreateTransition("AB", a, b);
+        sent.Priority = 2;
+        Assert.AreEqual(2, sent.Priority);
+        Assert.AreEqual(1, doc.RawGraph.Triples.Count(t => t.Subject.Value == sent.Iri
+            && t.Predicate.Value == StandardPass.hasPriorityNumber), "replaces the old value");
+        Assert.AreEqual(0, doc.Validate().OfRule("behavior-priority").Count);
+        Assert.AreEqual(0, doc.Validate().OfRule("layer-priority").Count);
+    }
+
+    [TestMethod]
+    public void ElementByIdWithKind()
+    {
+        var doc = PassDocument.Create("http://example.org/new");
+        var layer = doc.CreateProcessModel("Model").CreateLayer("Base");
+        var customer = layer.CreateSubject("Customer");
+        var sbd = customer.CreateBaseBehavior("SBD_Customer");
+        Assert.AreEqual(customer, doc.ElementById<Subject>("Customer"));
+        Assert.AreEqual(sbd, doc.ElementById<SubjectBehavior>("SBD_Customer"));
+        Assert.IsNull(doc.ElementById<State>("Customer"), "not of that kind");
+        Assert.IsNull(doc.ElementById<Subject>("Nobody"));
+        Assert.AreEqual(customer, doc.ElementById<PassElement>("Customer"));
+        // Several elements with one ID: of those of the kind, the one with the smallest IRI
+        var dup = sbd.CreateState("Dup", StateKind.Do);
+        dup.Id = "Customer";
+        Assert.AreEqual(customer, doc.ElementById<Subject>("Customer"));
+        Assert.AreEqual(dup, doc.ElementById<State>("Customer"));
+        Assert.AreEqual(customer, doc.ElementById("Customer"), "#Customer < #Dup");
+    }
+
+    [TestMethod]
     public void SavesAndLoadsFiles()
     {
         var dir = Path.Combine(Path.GetTempPath(), "alps-api-tests-" + Guid.NewGuid().ToString("N"));

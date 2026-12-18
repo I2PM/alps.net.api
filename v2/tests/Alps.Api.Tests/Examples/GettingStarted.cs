@@ -19,7 +19,6 @@ public static class GettingStarted
         var doc = PassDocument.Create("http://example.org/order");
         var model = doc.CreateProcessModel("OrderProcess");
         var layer = model.CreateLayer("BaseLayer");
-        layer.Priority = 1;
 
         var customer = layer.CreateSubject("Customer");
         customer.SetLabel("Customer", "en");
@@ -82,7 +81,7 @@ public static class GettingStarted
         // [/read]
 
         // [find]
-        var found = (Subject)loaded.ElementById("Customer")!;
+        var found = loaded.ElementById<Subject>("Customer")!;
         foreach (var label in found.Labels)
         {
             Console.WriteLine($"{label.Key}: {label.Value}");
@@ -95,7 +94,7 @@ public static class GettingStarted
         // [/find]
 
         // [validate]
-        var shopSbd = (SubjectBehavior)loaded.ElementById("SBD_Shop")!;
+        var shopSbd = loaded.ElementById<SubjectBehavior>("SBD_Shop")!;
         var checkStock = shopSbd.CreateState("CheckStock", StateKind.Do);   // not connected yet
         var report = loaded.Validate();
         Console.WriteLine($"conforms: {(report.Conforms ? "true" : "false")}");
@@ -106,7 +105,7 @@ public static class GettingStarted
         // [/validate]
 
         // [fix]
-        var orderReceived = (Transition)loaded.ElementById("OrderReceived")!;
+        var orderReceived = loaded.ElementById<Transition>("OrderReceived")!;
         var sendDeliveryState = orderReceived.Target!;
         orderReceived.Target = checkStock;
         shopSbd.CreateTransition("StockChecked", checkStock, sendDeliveryState);

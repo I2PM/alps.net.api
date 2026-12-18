@@ -1037,4 +1037,449 @@ namespace Alps.Api
         /// <summary>True if the unary test applies to the number of elements of a list data field (count(field)) instead of its value.</summary>
         public const string testsElementCount = "http://www.imi.kit.edu/abstract-pass-ont#testsElementCount";
     }
+
+    /// <summary>
+    /// The same as <see cref="Alps"/>, for code where <c>Alps</c> means the namespace <c>Alps</c>
+    /// (outside the namespace <c>Alps.Api</c>): IRIs of the Abstract Layered PASS (ALPS) ontology (ALPS_ont_v_0.9.0.owl).
+    /// </summary>
+    public static class AlpsTerms
+    {
+        /// <summary>Namespace IRI.</summary>
+        public const string NS = "http://www.imi.kit.edu/abstract-pass-ont#";
+
+        // ---------------------------------------------------------------- Classes
+
+        /// <summary><c>AbstractDoState</c></summary>
+        public const string AbstractDoState = "http://www.imi.kit.edu/abstract-pass-ont#AbstractDoState";
+
+        /// <summary>An Abstract Layer is any layer that contains abstract (non completely specified) model elements.</summary>
+        public const string AbstractLayer = "http://www.imi.kit.edu/abstract-pass-ont#AbstractLayer";
+
+        /// <summary>An abstract message exchange is defined on an abstract layer.</summary>
+        public const string AbstractMessageExchange = "http://www.imi.kit.edu/abstract-pass-ont#AbstractMessageExchange";
+
+        /// <summary><c>AbstractMultiSubject</c></summary>
+        public const string AbstractMultiSubject = "http://www.imi.kit.edu/abstract-pass-ont#AbstractMultiSubject";
+
+        /// <summary>A special type/category of transition edges that is introduced by the "Abstract Layered PASS" lanague</summary>
+        public const string AbstractPASSTransition = "http://www.imi.kit.edu/abstract-pass-ont#AbstractPASSTransition";
+
+        /// <summary><c>AbstractReceiveState</c></summary>
+        public const string AbstractReceiveState = "http://www.imi.kit.edu/abstract-pass-ont#AbstractReceiveState";
+
+        /// <summary><c>AbstractSendState</c></summary>
+        public const string AbstractSendState = "http://www.imi.kit.edu/abstract-pass-ont#AbstractSendState";
+
+        /// <summary><c>AbstractSingleSubject</c></summary>
+        public const string AbstractSingleSubject = "http://www.imi.kit.edu/abstract-pass-ont#AbstractSingleSubject";
+
+        /// <summary>An abstract state is a state with no or only partly defined a action.</summary>
+        public const string AbstractState = "http://www.imi.kit.edu/abstract-pass-ont#AbstractState";
+
+        /// <summary>An Abstract actor/subject is a subject with not completly specified behavior.</summary>
+        public const string AbstractSubject = "http://www.imi.kit.edu/abstract-pass-ont#AbstractSubject";
+
+        /// <summary><c>AdviceDoTransition</c></summary>
+        public const string AdviceDoTransition = "http://www.imi.kit.edu/abstract-pass-ont#AdviceDoTransition";
+
+        /// <summary>Declarative (ALPS) POL transition with the meaning of an AdviceTransitionType.</summary>
+        public const string AdvicePOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#AdvicePOLTransition";
+
+        /// <summary><c>AdviceReceiveTransition</c></summary>
+        public const string AdviceReceiveTransition = "http://www.imi.kit.edu/abstract-pass-ont#AdviceReceiveTransition";
+
+        /// <summary><c>AdviceSendTransition</c></summary>
+        public const string AdviceSendTransition = "http://www.imi.kit.edu/abstract-pass-ont#AdviceSendTransition";
+
+        /// <summary><c>AdviceTransitionType</c></summary>
+        public const string AdviceTransitionType = "http://www.imi.kit.edu/abstract-pass-ont#AdviceTransitionType";
+
+        /// <summary>Abstract Process Elements are only used on abstract layers that do not specify complete behaviours</summary>
+        public const string ALPSModelElement = "http://www.imi.kit.edu/abstract-pass-ont#ALPSModelElement";
+
+        /// <summary><c>ALPSSBDComponent</c></summary>
+        public const string ALPSSBDComponent = "http://www.imi.kit.edu/abstract-pass-ont#ALPSSBDComponent";
+
+        /// <summary>An abstract SID Component is a model Component only used on model layers defined as abstract.</summary>
+        public const string ALPSSIDComponent = "http://www.imi.kit.edu/abstract-pass-ont#ALPSSIDComponent";
+
+        /// <summary>AC transition: an activity that can be applied to the object in the source state (precondition); afterwards the object is in the target state (postcondition).</summary>
+        public const string AppliedActivityPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#AppliedActivityPOLTransition";
+
+        /// <summary><c>BaseLayer</c></summary>
+        public const string BaseLayer = "http://www.imi.kit.edu/abstract-pass-ont#BaseLayer";
+
+        /// <summary><c>BiDirectionalCommunicationChannel</c></summary>
+        public const string BiDirectionalCommunicationChannel = "http://www.imi.kit.edu/abstract-pass-ont#BiDirectionalCommunicationChannel";
+
+        /// <summary>It defines a possible message exchange between two subjects.</summary>
+        public const string CommunicationChannel = "http://www.imi.kit.edu/abstract-pass-ont#CommunicationChannel";
+
+        /// <summary>Communication Restriction is a concept on an abstract layer.</summary>
+        public const string CommunicationRestriction = "http://www.imi.kit.edu/abstract-pass-ont#CommunicationRestriction";
+
+        /// <summary>A POL state defined by conditions on the data fields of the object (its POL state constraints, AND-combined).</summary>
+        public const string ConditionalPOLState = "http://www.imi.kit.edu/abstract-pass-ont#ConditionalPOLState";
+
+        /// <summary>DC transition: when the data of the object meets the conditions, the object counts as being in the target state and its rules apply.</summary>
+        public const string DataConditionPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#DataConditionPOLTransition";
+
+        /// <summary>An explicitly defined, named POL state.</summary>
+        public const string DefinedPOLState = "http://www.imi.kit.edu/abstract-pass-ont#DefinedPOLState";
+
+        /// <summary>A state in which the lifecycle of an object may end: the object may rest there.</summary>
+        public const string EndPOLState = "http://www.imi.kit.edu/abstract-pass-ont#EndPOLState";
+
+        /// <summary><c>ExtensionBehavior</c></summary>
+        public const string ExtensionBehavior = "http://www.imi.kit.edu/abstract-pass-ont#ExtensionBehavior";
+
+        /// <summary><c>ExtensionLayer</c></summary>
+        public const string ExtensionLayer = "http://www.imi.kit.edu/abstract-pass-ont#ExtensionLayer";
+
+        /// <summary><c>FinalizedDoTransition</c></summary>
+        public const string FinalizedDoTransition = "http://www.imi.kit.edu/abstract-pass-ont#FinalizedDoTransition";
+
+        /// <summary>Exclusive Message Exchange is an abstract concept to be used on abstract layers A finalized message exchange defines that a subject is not allowed to comunicate with the corresponding subject in an...</summary>
+        public const string FinalizedMessageExchange = "http://www.imi.kit.edu/abstract-pass-ont#FinalizedMessageExchange";
+
+        /// <summary>Declarative (ALPS) POL transition with the meaning of a FinalizedTransitionType.</summary>
+        public const string FinalizedPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#FinalizedPOLTransition";
+
+        /// <summary><c>FinalizedReceiveTransition</c></summary>
+        public const string FinalizedReceiveTransition = "http://www.imi.kit.edu/abstract-pass-ont#FinalizedReceiveTransition";
+
+        /// <summary><c>FinalizedSendTransition</c></summary>
+        public const string FinalizedSendTransition = "http://www.imi.kit.edu/abstract-pass-ont#FinalizedSendTransition";
+
+        /// <summary><c>FinalizedState</c></summary>
+        public const string FinalizedState = "http://www.imi.kit.edu/abstract-pass-ont#FinalizedState";
+
+        /// <summary><c>FinalizedSubject</c></summary>
+        public const string FinalizedSubject = "http://www.imi.kit.edu/abstract-pass-ont#FinalizedSubject";
+
+        /// <summary><c>FinalizedTransitionType</c></summary>
+        public const string FinalizedTransitionType = "http://www.imi.kit.edu/abstract-pass-ont#FinalizedTransitionType";
+
+        /// <summary><c>FlowRestrictor</c></summary>
+        public const string FlowRestrictor = "http://www.imi.kit.edu/abstract-pass-ont#FlowRestrictor";
+
+        /// <summary><c>GeneralAbstractState</c></summary>
+        public const string GeneralAbstractState = "http://www.imi.kit.edu/abstract-pass-ont#GeneralAbstractState";
+
+        /// <summary>StateGroups/GroupStates and/or Checklist are model objects that can "contain" other SBD-Model elements as their Sub-Shapes in order to group them</summary>
+        public const string GroupState = "http://www.imi.kit.edu/abstract-pass-ont#GroupState";
+
+        /// <summary><c>GuardExtension</c></summary>
+        public const string GuardExtension = "http://www.imi.kit.edu/abstract-pass-ont#GuardExtension";
+
+        /// <summary><c>GuardLayer</c></summary>
+        public const string GuardLayer = "http://www.imi.kit.edu/abstract-pass-ont#GuardLayer";
+
+        /// <summary>A guard receive is a special receive state on an extension-(guard)-layer with higher priority.</summary>
+        public const string GuardReceiveState = "http://www.imi.kit.edu/abstract-pass-ont#GuardReceiveState";
+
+        /// <summary>The state in which the lifecycle of an object begins (one per lifecycle).</summary>
+        public const string InitialPOLState = "http://www.imi.kit.edu/abstract-pass-ont#InitialPOLState";
+
+        /// <summary><c>LayeredPASSProcessModel</c></summary>
+        public const string LayeredPASSProcessModel = "http://www.imi.kit.edu/abstract-pass-ont#LayeredPASSProcessModel";
+
+        /// <summary><c>MacroExtension</c></summary>
+        public const string MacroExtension = "http://www.imi.kit.edu/abstract-pass-ont#MacroExtension";
+
+        /// <summary><c>MacroLayer</c></summary>
+        public const string MacroLayer = "http://www.imi.kit.edu/abstract-pass-ont#MacroLayer";
+
+        /// <summary>The common super-class of all user-defined element categories (shape sub-typing) of a model.</summary>
+        public const string ModelInternallyDefinedCategory = "http://www.imi.kit.edu/abstract-pass-ont#ModelInternallyDefinedCategory";
+
+        /// <summary><c>ModelLayer</c></summary>
+        public const string ModelLayer = "http://www.imi.kit.edu/abstract-pass-ont#ModelLayer";
+
+        /// <summary>A Passive Object Lifecycle Diagram (POLD): the lifecycle of the objects of one data type (a data type with POLD).</summary>
+        public const string PassiveObjectLifecycle = "http://www.imi.kit.edu/abstract-pass-ont#PassiveObjectLifecycle";
+
+        /// <summary>Model elements of Passive Object Lifecycle Diagrams (POLD): the lifecycle of the objects of a data type, described by states and transitions.</summary>
+        public const string PassiveObjectLifecycleComponent = "http://www.imi.kit.edu/abstract-pass-ont#PassiveObjectLifecycleComponent";
+
+        /// <summary>A state of an object in its lifecycle (Passive Object Lifecycle state).</summary>
+        public const string POLState = "http://www.imi.kit.edu/abstract-pass-ont#POLState";
+
+        /// <summary>One condition row of a conditional POL state: a data field and an S-FEEL unary test on its value (or on its number of elements).</summary>
+        public const string POLStateConstraint = "http://www.imi.kit.edu/abstract-pass-ont#POLStateConstraint";
+
+        /// <summary>A group of POL states (superstate): the object is in the group when it is in one of its states.</summary>
+        public const string POLStateGroup = "http://www.imi.kit.edu/abstract-pass-ont#POLStateGroup";
+
+        /// <summary>A transition of an object from one POL state to another.</summary>
+        public const string POLTransition = "http://www.imi.kit.edu/abstract-pass-ont#POLTransition";
+
+        /// <summary>MUST-COME-BEFORE An Abstract Transtion that denotes that before the target state of this transtion must come the origin state.</summary>
+        public const string PrecedenceDoTransition = "http://www.imi.kit.edu/abstract-pass-ont#PrecedenceDoTransition";
+
+        /// <summary>Declarative (ALPS) POL transition with the meaning of a PrecedenceTransitionType: before the object is in the target state it was in the source state; the source state does not force the target state.</summary>
+        public const string PrecedencePOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#PrecedencePOLTransition";
+
+        /// <summary>MUST-COME-BEFORE An Abstract Transtion that denotes that before the target state of this transtion must come the origin state.</summary>
+        public const string PrecedenceReceiveTransition = "http://www.imi.kit.edu/abstract-pass-ont#PrecedenceReceiveTransition";
+
+        /// <summary>MUST-COME-BEFORE An Abstract Transtion that denotes that before the target state of this transtion must come the origin state.</summary>
+        public const string PrecedenceSendTransition = "http://www.imi.kit.edu/abstract-pass-ont#PrecedenceSendTransition";
+
+        /// <summary><c>PrecedenceTransitionType</c></summary>
+        public const string PrecedenceTransitionType = "http://www.imi.kit.edu/abstract-pass-ont#PrecedenceTransitionType";
+
+        /// <summary><c>Simple2DVisualizationPathPoint</c></summary>
+        public const string Simple2DVisualizationPathPoint = "http://www.imi.kit.edu/abstract-pass-ont#Simple2DVisualizationPathPoint";
+
+        /// <summary><c>Simple2DVisualizationPoint</c></summary>
+        public const string Simple2DVisualizationPoint = "http://www.imi.kit.edu/abstract-pass-ont#Simple2DVisualizationPoint";
+
+        /// <summary><c>StandAloneMacroSubject</c></summary>
+        public const string StandAloneMacroSubject = "http://www.imi.kit.edu/abstract-pass-ont#StandAloneMacroSubject";
+
+        /// <summary><c>StatePlaceHolder</c></summary>
+        public const string StatePlaceHolder = "http://www.imi.kit.edu/abstract-pass-ont#StatePlaceHolder";
+
+        /// <summary>A Subject Extension is a model component only to be used on an Extension Layer It is usded as a representation/Mapping of a subject on a lower "base layer"</summary>
+        public const string SubjectExtension = "http://www.imi.kit.edu/abstract-pass-ont#SubjectExtension";
+
+        /// <summary>A subject group is model element that allows to group multiple subjects within an SID.</summary>
+        public const string SubjectGroup = "http://www.imi.kit.edu/abstract-pass-ont#SubjectGroup";
+
+        /// <summary>An empty model component that may be the (empty) origin or target of a message exchange can later (in implementing layers) be substituted for any other subject Idea if the place is supposed to be l...</summary>
+        public const string SubjectPlaceHolder = "http://www.imi.kit.edu/abstract-pass-ont#SubjectPlaceHolder";
+
+        /// <summary><c>SystemInterfaceSubject</c></summary>
+        public const string SystemInterfaceSubject = "http://www.imi.kit.edu/abstract-pass-ont#SystemInterfaceSubject";
+
+        /// <summary>A MUST-COME-BEFORE B AND IF A THAN B MUST COME An abstract transition Arc, that denotes that a target state must also be visited IF the origin State was executed.</summary>
+        public const string TriggerDoTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerDoTransition";
+
+        /// <summary>Declarative (ALPS) POL transition with the meaning of a TriggerTransitionType, applied to the lifecycle of the object: if the object was in the source state, it must also reach the target state; be...</summary>
+        public const string TriggerPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerPOLTransition";
+
+        /// <summary>A MUST-COME-BEFORE B AND IF A THAN B MUST COME An abstract receive transition arc, that denotes that a target state must also be visited IF the origin State was executed.</summary>
+        public const string TriggerReceiveTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerReceiveTransition";
+
+        /// <summary>A MUST-COME-BEFORE B AND IF A THAN B MUST COME An abstract send transition arc, that denotes that a target state must also be visited IF the origin State was executed.</summary>
+        public const string TriggerSendTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerSendTransition";
+
+        /// <summary><c>TriggerTransitionType</c></summary>
+        public const string TriggerTransitionType = "http://www.imi.kit.edu/abstract-pass-ont#TriggerTransitionType";
+
+        /// <summary><c>UniDirectionalCommunicationChannel</c></summary>
+        public const string UniDirectionalCommunicationChannel = "http://www.imi.kit.edu/abstract-pass-ont#UniDirectionalCommunicationChannel";
+
+        // ---------------------------------------------------------------- Object properties
+
+        /// <summary><c>ALPSObjectProperty</c></summary>
+        public const string ALPSObjectProperty = "http://www.imi.kit.edu/abstract-pass-ont#ALPSObjectProperty";
+
+        /// <summary>Links a Passive Object Lifecycle to the data type whose objects it describes (a complex data type of the model, exported as a class of the model's data types and punned as an individual).</summary>
+        public const string describesLifecycleOf = "http://www.imi.kit.edu/abstract-pass-ont#describesLifecycleOf";
+
+        /// <summary>extends is very similar to "references" from the standard-pass-ont but is explicitly meant for actual model elements that reference or extend other elemetns from withi the same model</summary>
+        public const string extends = "http://www.imi.kit.edu/abstract-pass-ont#extends";
+
+        /// <summary><c>guardsLayer</c></summary>
+        public const string guardsLayer = "http://www.imi.kit.edu/abstract-pass-ont#guardsLayer";
+
+        /// <summary><c>hasCommunicationChannel</c></summary>
+        public const string hasCommunicationChannel = "http://www.imi.kit.edu/abstract-pass-ont#hasCommunicationChannel";
+
+        /// <summary><c>hasCommunicationRestriction</c></summary>
+        public const string hasCommunicationRestriction = "http://www.imi.kit.edu/abstract-pass-ont#hasCommunicationRestriction";
+
+        /// <summary><c>hasIncomingPOLTransition</c></summary>
+        public const string hasIncomingPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#hasIncomingPOLTransition";
+
+        /// <summary><c>hasLayer</c></summary>
+        public const string hasLayer = "http://www.imi.kit.edu/abstract-pass-ont#hasLayer";
+
+        /// <summary><c>hasNextPathPoint</c></summary>
+        public const string hasNextPathPoint = "http://www.imi.kit.edu/abstract-pass-ont#hasNextPathPoint";
+
+        /// <summary><c>hasOutgoingPOLTransition</c></summary>
+        public const string hasOutgoingPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#hasOutgoingPOLTransition";
+
+        /// <summary>Inverse of describesLifecycleOf: the lifecycle of the objects of a data type.</summary>
+        public const string hasPassiveObjectLifecycle = "http://www.imi.kit.edu/abstract-pass-ont#hasPassiveObjectLifecycle";
+
+        /// <summary>The condition rows of a conditional POL state.</summary>
+        public const string hasPOLStateConstraint = "http://www.imi.kit.edu/abstract-pass-ont#hasPOLStateConstraint";
+
+        /// <summary><c>hasPreviousPathPoint</c></summary>
+        public const string hasPreviousPathPoint = "http://www.imi.kit.edu/abstract-pass-ont#hasPreviousPathPoint";
+
+        /// <summary><c>hasSimple2DVisualisationPathPoint</c></summary>
+        public const string hasSimple2DVisualisationPathPoint = "http://www.imi.kit.edu/abstract-pass-ont#hasSimple2DVisualisationPathPoint";
+
+        /// <summary>The state (or state group) a POL transition leaves.</summary>
+        public const string hasSourcePOLState = "http://www.imi.kit.edu/abstract-pass-ont#hasSourcePOLState";
+
+        /// <summary>The state (or state group) a POL transition leads to.</summary>
+        public const string hasTargetPOLState = "http://www.imi.kit.edu/abstract-pass-ont#hasTargetPOLState";
+
+        /// <summary>defined state, subjects or layers may be specified to implement abstract models or abstract model components and therefore adhere to therin specified process definitions.</summary>
+        public const string implements = "http://www.imi.kit.edu/abstract-pass-ont#implements";
+
+        /// <summary><c>isExtendedBy</c></summary>
+        public const string isExtendedBy = "http://www.imi.kit.edu/abstract-pass-ont#isExtendedBy";
+
+        /// <summary><c>isImplementedBy</c></summary>
+        public const string isImplementedBy = "http://www.imi.kit.edu/abstract-pass-ont#isImplementedBy";
+
+        /// <summary>Object properties of Passive Object Lifecycle Diagrams (POLD).</summary>
+        public const string POLDObjectProperty = "http://www.imi.kit.edu/abstract-pass-ont#POLDObjectProperty";
+
+        /// <summary>The data field a condition row tests: the IRI of the data field's data property in the data type (punned as an individual).</summary>
+        public const string refersToDataField = "http://www.imi.kit.edu/abstract-pass-ont#refersToDataField";
+
+        // ---------------------------------------------------------------- Datatype properties
+
+        /// <summary><c>abstractLayerDataPropertie</c></summary>
+        public const string abstractLayerDataPropertie = "http://www.imi.kit.edu/abstract-pass-ont#abstractLayerDataPropertie";
+
+        /// <summary><c>ALPSDataProperty</c></summary>
+        public const string ALPSDataProperty = "http://www.imi.kit.edu/abstract-pass-ont#ALPSDataProperty";
+
+        /// <summary>For POL states and groups (declarative POLD): false means the object must not return to the state (or group) once it has left it.</summary>
+        public const string cycleAllowed = "http://www.imi.kit.edu/abstract-pass-ont#cycleAllowed";
+
+        /// <summary><c>has2DPageRatio</c></summary>
+        public const string has2DPageRatio = "http://www.imi.kit.edu/abstract-pass-ont#has2DPageRatio";
+
+        /// <summary>The definition of a user-defined element category (shape sub-typing): an XML literal with the category element of the modeling tool (id, label, description, default flag, fill/line/text color, line...</summary>
+        public const string hasCategoryDefinition = "http://www.imi.kit.edu/abstract-pass-ont#hasCategoryDefinition";
+
+        /// <summary>A constraint (free text rule) of a data type of the model, or of one of its data fields.</summary>
+        public const string hasDataConstraint = "http://www.imi.kit.edu/abstract-pass-ont#hasDataConstraint";
+
+        /// <summary>The unit of a numeric data field (e.g.</summary>
+        public const string hasDataUnit = "http://www.imi.kit.edu/abstract-pass-ont#hasDataUnit";
+
+        /// <summary>The default value of a data field, typed with the datatype of the field (therefore no range).</summary>
+        public const string hasDefaultValue = "http://www.imi.kit.edu/abstract-pass-ont#hasDefaultValue";
+
+        /// <summary><c>hasExecutionCostPerHour</c></summary>
+        public const string hasExecutionCostPerHour = "http://www.imi.kit.edu/abstract-pass-ont#hasExecutionCostPerHour";
+
+        /// <summary><c>hasRelative2D_BeginX</c></summary>
+        public const string hasRelative2D_BeginX = "http://www.imi.kit.edu/abstract-pass-ont#hasRelative2D_BeginX";
+
+        /// <summary><c>hasRelative2D_BeginY</c></summary>
+        public const string hasRelative2D_BeginY = "http://www.imi.kit.edu/abstract-pass-ont#hasRelative2D_BeginY";
+
+        /// <summary><c>hasRelative2D_EndX</c></summary>
+        public const string hasRelative2D_EndX = "http://www.imi.kit.edu/abstract-pass-ont#hasRelative2D_EndX";
+
+        /// <summary><c>hasRelative2D_EndY</c></summary>
+        public const string hasRelative2D_EndY = "http://www.imi.kit.edu/abstract-pass-ont#hasRelative2D_EndY";
+
+        /// <summary><c>hasRelative2D_Height</c></summary>
+        public const string hasRelative2D_Height = "http://www.imi.kit.edu/abstract-pass-ont#hasRelative2D_Height";
+
+        /// <summary><c>hasRelative2D_PosX</c></summary>
+        public const string hasRelative2D_PosX = "http://www.imi.kit.edu/abstract-pass-ont#hasRelative2D_PosX";
+
+        /// <summary><c>hasRelative2D_PosY</c></summary>
+        public const string hasRelative2D_PosY = "http://www.imi.kit.edu/abstract-pass-ont#hasRelative2D_PosY";
+
+        /// <summary><c>hasRelative2D_Width</c></summary>
+        public const string hasRelative2D_Width = "http://www.imi.kit.edu/abstract-pass-ont#hasRelative2D_Width";
+
+        /// <summary>The simple 2d information is meant only as a bare minimum to arange subject and states on 2D plain in relative/normalized values [0.0&lt;value&lt;1]</summary>
+        public const string hasSimpleRelative2DVisualisationDataProperty = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleRelative2DVisualisationDataProperty";
+
+        /// <summary>Define whether the waiting time here is factored into the cost calculation (e.g.</summary>
+        public const string hasSimpleSimBilledWaitingTime = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimBilledWaitingTime";
+
+        /// <summary><c>hasSimpleSimChanceValue</c></summary>
+        public const string hasSimpleSimChanceValue = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimChanceValue";
+
+        /// <summary><c>hasSimpleSimChoiceChance</c></summary>
+        public const string hasSimpleSimChoiceChance = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimChoiceChance";
+
+        /// <summary><c>hasSimpleSimCostPerExecution</c></summary>
+        public const string hasSimpleSimCostPerExecution = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimCostPerExecution";
+
+        /// <summary><c>hasSimpleSimDurationDeviation</c></summary>
+        public const string hasSimpleSimDurationDeviation = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimDurationDeviation";
+
+        /// <summary><c>hasSimpleSimDurationMaxValue</c></summary>
+        public const string hasSimpleSimDurationMaxValue = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimDurationMaxValue";
+
+        /// <summary><c>hasSimpleSimDurationMeanValue</c></summary>
+        public const string hasSimpleSimDurationMeanValue = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimDurationMeanValue";
+
+        /// <summary><c>hasSimpleSimDurationMinValue</c></summary>
+        public const string hasSimpleSimDurationMinValue = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimDurationMinValue";
+
+        /// <summary><c>hasSimpleSimEndStayChance</c></summary>
+        public const string hasSimpleSimEndStayChance = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimEndStayChance";
+
+        /// <summary><c>hasSimpleSimInterfaceSubjectResponseDefinition</c></summary>
+        public const string hasSimpleSimInterfaceSubjectResponseDefinition = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimInterfaceSubjectResponseDefinition";
+
+        /// <summary><c>hasSimpleSimTransmissionDurationDeviation</c></summary>
+        public const string hasSimpleSimTransmissionDurationDeviation = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimTransmissionDurationDeviation";
+
+        /// <summary><c>hasSimpleSimTransmissionDurationMaxValue</c></summary>
+        public const string hasSimpleSimTransmissionDurationMaxValue = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimTransmissionDurationMaxValue";
+
+        /// <summary><c>hasSimpleSimTransmissionDurationMeanValue</c></summary>
+        public const string hasSimpleSimTransmissionDurationMeanValue = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimTransmissionDurationMeanValue";
+
+        /// <summary><c>hasSimpleSimTransmissionDurationMinValue</c></summary>
+        public const string hasSimpleSimTransmissionDurationMinValue = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimTransmissionDurationMinValue";
+
+        /// <summary>"Enter a % Value between 0 and 1"</summary>
+        public const string hasSimpleSimVSMAvailability = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimVSMAvailability";
+
+        /// <summary>"Enter a number that represents the amout of inventory in that facility.</summary>
+        public const string hasSimpleSimVSMInventory = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimVSMInventory";
+
+        /// <summary>Define what type of Messag this is.</summary>
+        public const string hasSimpleSimVSMMessageType = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimVSMMessageType";
+
+        /// <summary>"Enter a number that represents the considered lot size.</summary>
+        public const string hasSimpleSimVSMProcessQuantity = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimVSMProcessQuantity";
+
+        /// <summary>"Enter a % Value between 0 and 1"</summary>
+        public const string hasSimpleSimVSMQualityRate = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimVSMQualityRate";
+
+        /// <summary>Can be either: Product Subject, Storage Subject, or Standard</summary>
+        public const string hasSimpleSimVSMSubjectType = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimVSMSubjectType";
+
+        /// <summary>Set the type of time Spend.</summary>
+        public const string hasSimpleSimVSMTimeCategory = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimVSMTimeCategory";
+
+        /// <summary>The test of a condition row as S-FEEL unary tests (the syntax of DMN decision table input entries), e.g.</summary>
+        public const string hasUnaryTest = "http://www.imi.kit.edu/abstract-pass-ont#hasUnaryTest";
+
+        /// <summary>Denotes the minimum number of times an abstract state can be implemented.</summary>
+        public const string implementationLowerBound = "http://www.imi.kit.edu/abstract-pass-ont#implementationLowerBound";
+
+        /// <summary>Denotes the maximum number an abstract state can be implemented</summary>
+        public const string implementationUpperBound = "http://www.imi.kit.edu/abstract-pass-ont#implementationUpperBound";
+
+        /// <summary>True if a flow restrictor restricts the flow between its two states in both directions, false (default) if only from its source to its target state.</summary>
+        public const string isBiDirectional = "http://www.imi.kit.edu/abstract-pass-ont#isBiDirectional";
+
+        /// <summary>Data properties of Passive Object Lifecycle Diagrams (POLD).</summary>
+        public const string POLDDataProperty = "http://www.imi.kit.edu/abstract-pass-ont#POLDDataProperty";
+
+        /// <summary><c>SimpleSimCostEstimations</c></summary>
+        public const string SimpleSimCostEstimations = "http://www.imi.kit.edu/abstract-pass-ont#SimpleSimCostEstimations";
+
+        /// <summary>Data Properties that are meant for the Simple Simulation addtion ALPS</summary>
+        public const string SimpleSimulationDataProperty = "http://www.imi.kit.edu/abstract-pass-ont#SimpleSimulationDataProperty";
+
+        /// <summary><c>SimpleSimVSMDataProperty</c></summary>
+        public const string SimpleSimVSMDataProperty = "http://www.imi.kit.edu/abstract-pass-ont#SimpleSimVSMDataProperty";
+
+        /// <summary>True if the unary test applies to the number of elements of a list data field (count(field)) instead of its value.</summary>
+        public const string testsElementCount = "http://www.imi.kit.edu/abstract-pass-ont#testsElementCount";
+    }
 }

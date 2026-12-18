@@ -243,15 +243,24 @@ namespace Alps.Api
             Graph.Contains(RdfTerm.Iri(iri), Type, ElementClass) ? View(iri) : null;
 
         /// <summary>The element whose hasModelComponentID equals the id; with several, the one with the smallest IRI.</summary>
-        public PassElement? ElementById(string id)
+        public PassElement? ElementById(string id) => ElementById<PassElement>(id);
+
+        /// <summary>
+        /// The element of the given kind whose hasModelComponentID equals the id, for example
+        /// <c>ElementById&lt;Subject&gt;("Customer")</c>; if several have it, the one with the smallest IRI. Null if no
+        /// element of that kind has the id.
+        /// </summary>
+        public T? ElementById<T>(string id) where T : PassElement
         {
-            string? best = null;
-            foreach (var q in raw.Find(null, IdProperty, null))
+            // With several matches (IDs are only unique by convention) the one with the smallest IRI, so the result
+            // does not depend on the order of the statements.
+            T? best = null;
+            foreach (var q in raw.Find(null, IdProperty, null).ToList())
             {
                 if (!q.Subject.IsIri || !q.Object.IsLiteral || q.Object.Value != id) continue;
-                if (best == null || string.CompareOrdinal(q.Subject.Value, best) < 0) best = q.Subject.Value;
+                if (View(q.Subject.Value) is T view && (best == null || string.CompareOrdinal(view.Iri, best.Iri) < 0)) best = view;
             }
-            return best == null ? null : View(best);
+            return best;
         }
 
         /// <summary>The label of any resource, e.g. a class the model defines (rdfs:label, else hasModelComponentLabel).</summary>

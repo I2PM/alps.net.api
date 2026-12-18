@@ -62,7 +62,6 @@ subjects and the two kinds of message:
 var doc = PassDocument.Create("http://example.org/order");
 var model = doc.CreateProcessModel("OrderProcess");
 var layer = model.CreateLayer("BaseLayer");
-layer.Priority = 1;
 
 var customer = layer.CreateSubject("Customer");
 customer.SetLabel("Customer", "en");
@@ -170,11 +169,12 @@ start at the initial state and follow the transitions, as in step 9.
 
 ## 6. Find elements
 
-Every element can be found by its ID. A cast gives it the type you expect:
+Every element can be found by its ID. Give the type you expect, and you get an element of that type, or null if
+there is none of that type:
 
 <!-- snippet: find -->
 ```csharp
-var found = (Subject)loaded.ElementById("Customer")!;
+var found = loaded.ElementById<Subject>("Customer")!;
 foreach (var label in found.Labels)
 {
     Console.WriteLine($"{label.Key}: {label.Value}");
@@ -193,10 +193,8 @@ Delivery from Shop to Customer
 Order from Customer to Shop
 ```
 
-`ElementById` returns a `PassElement?`: null if there is no element with that ID. The element already comes as the
-C# type that fits its class in the model (here a `Subject`), so the cast only tells the compiler what you know; it throws if the
-element is of another type, while `as Subject` gives null instead. `Labels` gives the labels by language, sorted by
-language tag.
+`ElementById<Subject>` returns a `Subject?`: null if no subject has that ID. Without a type, `ElementById(id)` gives
+whatever element has the ID, as a `PassElement?`. `Labels` gives the labels by language, sorted by language tag.
 
 The two message exchanges were created by `SetMessage` in step 3. `loaded.Elements<Subject>()` lists all elements of
 one kind.
@@ -208,7 +206,7 @@ validate the model:
 
 <!-- snippet: validate -->
 ```csharp
-var shopSbd = (SubjectBehavior)loaded.ElementById("SBD_Shop")!;
+var shopSbd = loaded.ElementById<SubjectBehavior>("SBD_Shop")!;
 var checkStock = shopSbd.CreateState("CheckStock", StateKind.Do);   // not connected yet
 var report = loaded.Validate();
 Console.WriteLine($"conforms: {(report.Conforms ? "true" : "false")}");
@@ -222,8 +220,6 @@ foreach (var issue in report.Issues)
 conforms: true
 WARNING state-dead-end: State 'CheckStock': has no outgoing transition and is not an end state
 WARNING state-unreachable: State 'CheckStock': cannot be reached from the initial state of its behavior
-INFO behavior-priority: SubjectBehavior 'SBD_Customer': A behavior should have exactly one priority number
-INFO behavior-priority: SubjectBehavior 'SBD_Shop': A behavior should have exactly one priority number
 ```
 
 C# writes a `bool` as `True` or `False`; the program writes `true` and `false` so that it prints exactly what the
@@ -234,8 +230,7 @@ Each finding has a severity, a rule name and a message:
 - `Error` (`ERROR`): the model breaks a rule of PASS, for example a state that is both a send state and an end state.
   A model *conforms* if it has no errors.
 - `Warning` (`WARNING`): probably a mistake, or something unfinished, like the new state here.
-- `Info` (`INFO`): unusual, but it may be intended. Here: the behaviors have no priority number, which only matters
-  for models with several behaviors per subject.
+- `Info` (`INFO`): unusual, but it may be intended.
 
 Validation only reads the model; it never changes it. `ValidationOptions` chooses checks (`Only`, `Without`),
 switches rules off (`Disable`), and validates automatically on loading or saving (`WithValidateOnLoad`,
@@ -248,7 +243,7 @@ sending the delivery. Then validate again and save:
 
 <!-- snippet: fix -->
 ```csharp
-var orderReceived = (Transition)loaded.ElementById("OrderReceived")!;
+var orderReceived = loaded.ElementById<Transition>("OrderReceived")!;
 var sendDeliveryState = orderReceived.Target!;
 orderReceived.Target = checkStock;
 shopSbd.CreateTransition("StockChecked", checkStock, sendDeliveryState);
@@ -258,10 +253,10 @@ loaded.Save(Path.Combine(folder, "order-process.owl"));
 ```
 
 ```text
-conforms: true, issues: 2
+conforms: true, issues: 0
 ```
 
-The two warnings are gone; the two `INFO` findings remain. Changes keep the model consistent: setting `Target`
+The warnings are gone. Changes keep the model consistent: setting `Target`
 replaces the old target in every form the file states it, and `element.Delete()` removes an element with everything
 that only exists for it (a deleted state takes its transitions along, a deleted subject its behaviors and message
 exchanges).
@@ -331,9 +326,7 @@ Order from Customer to Shop
 conforms: true
 WARNING state-dead-end: State 'CheckStock': has no outgoing transition and is not an end state
 WARNING state-unreachable: State 'CheckStock': cannot be reached from the initial state of its behavior
-INFO behavior-priority: SubjectBehavior 'SBD_Customer': A behavior should have exactly one priority number
-INFO behavior-priority: SubjectBehavior 'SBD_Shop': A behavior should have exactly one priority number
-conforms: true, issues: 2
+conforms: true, issues: 0
 Order is received by Shop in AwaitOrder
 Customer: SendOrder -> AwaitDelivery -> Enjoy
 Delivery is received by Customer in AwaitDelivery
@@ -346,9 +339,9 @@ Shop: AwaitOrder -> CheckStock -> SendDelivery -> Done
   print it as in step 5. Models with several layers, extensions and interface subjects are described in the
   [README](../README.md#features).
 - **Everything else in a model.** Properties without a typed member, such as SimpleSim values or the 2D layout, are
-  read and written by IRI: `state.Value(Alps.Api.Alps.hasSimpleSimDurationMeanValue)`, `state.SetValue(...)`,
-  `subject.Related(...)`. The class `Alps` (and `StandardPass`) has the IRIs of all ontology terms; outside the
-  namespace `Alps.Api`, write `Alps.Api.Alps`, because `Alps` alone is the namespace. See the
+  read and written by IRI: `state.Value(AlpsTerms.hasSimpleSimDurationMeanValue)`, `state.SetValue(...)`,
+  `subject.Related(...)`. The class `AlpsTerms` (and `StandardPass`) has the IRIs of all ontology terms. Inside the
+  namespace `Alps.Api` it is also called `Alps`; outside, `Alps` alone means the namespace. See the
   [quick start](../README.md#quick-start).
 - **Simulation and the model check.** `SiSi.Run(model)` (namespace `Alps.Api.Sisi`) computes times, chances and
   costs (SimpleSim), and `ModelCheck.Run(model, options)` runs the model check of the Visio add-in. See the

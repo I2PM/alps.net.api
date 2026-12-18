@@ -100,12 +100,19 @@ namespace Alps.Api
         /// <summary>The start subjects: named by hasStartSubject or typed StartSubject.</summary>
         public IReadOnlyList<Subject> StartSubjects => Union(ObjectsOf<Subject>(SP.hasStartSubject), Subjects.Where(s => s.IsStartSubject));
 
-        /// <summary>Adds a new layer to this model.</summary>
+        /// <summary>
+        /// Adds a new layer to this model. It gets the next priority number in the model (the highest + 1, or 1 for the
+        /// first), as the PASS tools write it.
+        /// </summary>
         public ModelLayer CreateLayer(string id, LayerKind kind = LayerKind.Standard)
         {
+            // The PASS tools number the layers of a model 1, 2, ... in the order they are created.
+            var priority = Layers.Select(l => l.Priority ?? 0).DefaultIfEmpty(0).Max() + 1;
             var layer = Document.CreateElement(id, KindClasses.ClassOf(KindClasses.Layer, kind));
             Link(SP.contains, layer);
-            return (ModelLayer)Document.View(layer.Iri);
+            var view = (ModelLayer)Document.View(layer.Iri);
+            view.Priority = priority;
+            return view;
         }
 
         /// <summary>An immutable plain copy of this model for fast runtime use (see <see cref="ProcessSnapshot"/>).</summary>
@@ -128,7 +135,11 @@ namespace Alps.Api
         /// <summary>The process model the layer belongs to.</summary>
         public ProcessModel? ProcessModel => Enclosing<ProcessModel>();
 
-        /// <summary>The priority number (hasPriorityNumber); setting writes an xsd:positiveInteger, null removes it.</summary>
+        /// <summary>
+        /// The priority number (hasPriorityNumber); setting writes an xsd:positiveInteger, replacing the previous one,
+        /// null removes it. A new layer gets the next number in its process model (1 for the first), as the PASS tools
+        /// write it.
+        /// </summary>
         public int? Priority
         {
             get => IntegerOf(SP.hasPriorityNumber);
@@ -202,10 +213,10 @@ namespace Alps.Api
         /// <summary>The base behavior (containsBaseBehavior).</summary>
         public SubjectBehavior? BaseBehavior => ObjectOf<SubjectBehavior>(SP.containsBaseBehavior);
 
-        /// <summary>Adds the subject's base behavior. Throws if it already has one.</summary>
+        /// <summary>Adds the subject's base behavior, with priority 1. Throws if it already has one.</summary>
         public SubjectBehavior CreateBaseBehavior(string id) => CreateBehavior(id, BehaviorKind.Base);
 
-        /// <summary>Adds a behavior of the given kind (Base is the same as <see cref="CreateBaseBehavior"/>).</summary>
+        /// <summary>Adds a behavior of the given kind, with priority 1 (Base is the same as <see cref="CreateBaseBehavior"/>).</summary>
         public SubjectBehavior CreateBehavior(string id, BehaviorKind kind)
         {
             if (kind == BehaviorKind.Base && BaseBehavior != null) throw new InvalidOperationException($"{this} already has a base behavior");
@@ -215,7 +226,9 @@ namespace Alps.Api
             if (kind == BehaviorKind.Base) Link(SP.containsBaseBehavior, behavior);
             // PASS tools also list behaviors in the layers and models that hold the subject
             foreach (var container in containers) container.Link(SP.contains, behavior);
-            return (SubjectBehavior)Document.View(behavior.Iri);
+            var view = (SubjectBehavior)Document.View(behavior.Iri);
+            view.Priority = 1;   // as the PASS tools write it
+            return view;
         }
 
         /// <summary>The message exchanges the subject receives.</summary>
@@ -271,8 +284,15 @@ namespace Alps.Api
         public Subject? Subject => Union(ObjectsOf<Subject>(SP.belongsTo), SubjectsWith<Subject>(SP.containsBehavior),
             SubjectsWith<Subject>(SP.containsBaseBehavior)).FirstOrDefault();
 
-        /// <summary>The priority number (hasPriorityNumber).</summary>
-        public int? Priority => IntegerOf(SP.hasPriorityNumber);
+        /// <summary>
+        /// The priority number (hasPriorityNumber); setting writes an xsd:positiveInteger, replacing the previous one,
+        /// null removes it. New behaviors get 1, as the PASS tools write it.
+        /// </summary>
+        public int? Priority
+        {
+            get => IntegerOf(SP.hasPriorityNumber);
+            set => SetInteger(SP.hasPriorityNumber, value, "positiveInteger");
+        }
 
         /// <summary>The states of the behavior.</summary>
         public IReadOnlyList<State> States => Union(ObjectsOf<State>(SP.contains), SubjectsWith<State>(SP.belongsTo));
@@ -496,8 +516,15 @@ namespace Alps.Api
         /// <summary>The behavior the transition belongs to.</summary>
         public SubjectBehavior? Behavior => Enclosing<SubjectBehavior>();
 
-        /// <summary>The priority number (hasPriorityNumber).</summary>
-        public int? Priority => IntegerOf(SP.hasPriorityNumber);
+        /// <summary>
+        /// The priority number (hasPriorityNumber); setting writes an xsd:positiveInteger, replacing the previous one,
+        /// null removes it.
+        /// </summary>
+        public int? Priority
+        {
+            get => IntegerOf(SP.hasPriorityNumber);
+            set => SetInteger(SP.hasPriorityNumber, value, "positiveInteger");
+        }
 
         /// <summary>The source state; setting removes both directions of the old link and writes hasSourceState.</summary>
         public State? Source

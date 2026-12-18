@@ -89,7 +89,16 @@ public static class Conformance
                     El<SubjectBehavior>("behavior").CreateTransition(S("id"), El<State>("source"), El<State>("target"),
                         Opt("kind") is { } tk ? KindNames.Parse<TransitionKind>(tk) : null);
                     break;
-                case "set_priority": El<ModelLayer>("element").Priority = (int)step["value"]!; break;
+                case "set_priority":
+                    var priority = (int)step["value"]!;
+                    switch (Any("element"))
+                    {
+                        case ModelLayer layer: layer.Priority = priority; break;
+                        case SubjectBehavior behavior: behavior.Priority = priority; break;
+                        case Transition transition: transition.Priority = priority; break;
+                        default: throw new InvalidOperationException($"{op}: {S("element")} is no layer, behavior or transition");
+                    }
+                    break;
                 case "set_start_subject": El<Subject>("element").IsStartSubject = (bool)step["value"]!; break;
                 case "set_maximum_instances": El<Subject>("element").MaximumInstances = (int)step["value"]!; break;
                 case "set_extended_subject": El<Subject>("element").ExtendedSubject = El<Subject>("target"); break;

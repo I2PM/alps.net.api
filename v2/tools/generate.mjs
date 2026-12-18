@@ -45,7 +45,9 @@ const SPECS = [
   { name: "StandardPass", file: "standard_PASS_ont_v_1.1.0.owl", ns: "http://www.i2pm.net/standard-pass-ont#",
     ontology: "http://www.i2pm.net/standard-pass-ont", title: "Standard PASS ontology" },
   { name: "Alps", file: "ALPS_ont_v_0.9.0.owl", ns: "http://www.imi.kit.edu/abstract-pass-ont#",
-    ontology: "http://www.imi.kit.edu/abstract-pass-ont", title: "Abstract Layered PASS (ALPS) ontology" },
+    ontology: "http://www.imi.kit.edu/abstract-pass-ont", title: "Abstract Layered PASS (ALPS) ontology",
+    // In code outside the namespace Alps, "Alps" means the namespace, so the class is also generated as AlpsTerms.
+    alias: "AlpsTerms" },
 ];
 
 const SECTIONS = [
@@ -124,17 +126,15 @@ namespace Alps.Api
 for (const spec of SPECS) {
   const quads = await parse(spec.file, spec.ontology);
   all.push(...quads);
-  vocab += `    /// <summary>IRIs of the ${spec.title} (${spec.file}).</summary>\n`;
-  vocab += `    public static class ${spec.name}\n    {\n`;
-  vocab += `        /// <summary>Namespace IRI.</summary>\n        public const string NS = ${cs(spec.ns)};\n`;
-  const used = new Set(["NS", spec.name]);
+  let body = `        /// <summary>Namespace IRI.</summary>\n        public const string NS = ${cs(spec.ns)};\n`;
+  const used = new Set(["NS", spec.name, ...(spec.alias ? [spec.alias] : [])]);
   for (const [section, type] of SECTIONS) {
     const terms = [...new Set(quads.filter((q) => q.predicate.value === RDF + "type" && q.object.value === type
         && q.subject.termType === "NamedNode" && q.subject.value.startsWith(spec.ns)).map((q) => q.subject.value))]
       .map((iri) => iri.slice(spec.ns.length))
       .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), "en"));
     if (!terms.length) continue;
-    vocab += `\n        // ---------------------------------------------------------------- ${section}\n`;
+    body += `\n        // ---------------------------------------------------------------- ${section}\n`;
     for (const local of terms) {
       let ident = local.replace(/[^A-Za-z0-9_]/g, "_");
       if (/^[0-9]/.test(ident)) ident = "_" + ident;
@@ -142,11 +142,19 @@ for (const spec of SPECS) {
       used.add(ident);
       const doc = comment(quads, spec.ns + local);
       const name = KEYWORDS.has(ident) ? "@" + ident : ident;
-      vocab += `\n        /// <summary>${doc || "<c>" + xml(local) + "</c>"}</summary>\n`;
-      vocab += `        public const string ${name} = ${cs(spec.ns + local)};\n`;
+      body += `\n        /// <summary>${doc || "<c>" + xml(local) + "</c>"}</summary>\n`;
+      body += `        public const string ${name} = ${cs(spec.ns + local)};\n`;
     }
   }
-  vocab += "    }\n\n";
+  vocab += `    /// <summary>IRIs of the ${spec.title} (${spec.file}).</summary>\n`;
+  vocab += `    public static class ${spec.name}\n    {\n${body}    }\n\n`;
+  if (spec.alias) {
+    vocab += `    /// <summary>\n`;
+    vocab += `    /// The same as <see cref="${spec.name}"/>, for code where <c>${spec.name}</c> means the namespace <c>${spec.name}</c>\n`;
+    vocab += `    /// (outside the namespace <c>Alps.Api</c>): IRIs of the ${spec.title} (${spec.file}).\n`;
+    vocab += `    /// </summary>\n`;
+    vocab += `    public static class ${spec.alias}\n    {\n${body}    }\n\n`;
+  }
 }
 vocab = vocab.trimEnd() + "\n}\n";
 

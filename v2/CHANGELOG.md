@@ -4,6 +4,13 @@
 
 - New: [Getting started](docs/GETTING_STARTED.md), a tutorial whose program and output a test keeps up to date.
 - The install instructions add the release folder as a package source, so the dependencies still come from nuget.org.
+- New: `doc.ElementById<Subject>("Customer")` finds an element of a given kind by its ID, without a cast.
+- New layers and behaviors get a priority number, as the PASS tools write it: layers 1, 2, ... in the order they are
+  created in a process model (the highest existing number + 1), behaviors 1. Validation no longer reports
+  `layer-priority` and `behavior-priority` for models built with the library. New: `Priority` can be set on behaviors
+  and transitions.
+- New: `AlpsTerms`, the same constants as `Alps`, for code outside the namespace `Alps.Api`, where `Alps` means the
+  namespace (`Alps.hasSimpleSimDurationMeanValue` does not compile there).
 
 ## 1.1.1 (2026-12-16)
 
