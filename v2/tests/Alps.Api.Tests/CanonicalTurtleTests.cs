@@ -14,13 +14,17 @@ namespace Alps.Api.Tests;
 [TestClass]
 public class CanonicalTurtleTests
 {
-    private const string Prefixes = @"@prefix alps: <http://www.imi.kit.edu/abstract-pass-ont#> .
+    // Verbatim strings take the line endings of this file, which git may check out as CRLF on Windows; the canonical
+    // form always uses LF.
+    private static string Lf(string text) => text.Replace("\r\n", "\n");
+
+    private static readonly string Prefixes = Lf(@"@prefix alps: <http://www.imi.kit.edu/abstract-pass-ont#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix pass: <http://www.i2pm.net/standard-pass-ont#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
-";
+");
 
     private static PassDocument Turtle(string text) =>
         PassDocument.Parse(text, new ParseOptions { Format = RdfFormat.Turtle, BaseIri = "http://example.org/" });
@@ -43,7 +47,7 @@ public class CanonicalTurtleTests
 :S <http://example.org/other#p> ""1.0""^^xsd:decimal , ""x""^^<http://example.org/dt> .
 :S pass:hasModelComponentID ""a.b"" ; rdfs:seeAlso <http://example.org/m#a.b> .
 ");
-        Assert.AreEqual("@prefix : <http://example.org/m#> .\n" + Prefixes + @"
+        Assert.AreEqual("@prefix : <http://example.org/m#> .\n" + Prefixes + Lf(@"
 :Model pass:hasModelComponentLabel ""Bestellung""@de .
 :Model pass:hasModelComponentLabel ""Order"" .
 :Model a pass:PASSProcessModel .
@@ -53,7 +57,7 @@ public class CanonicalTurtleTests
 :S pass:hasModelComponentComment ""tab\there \""quoted\"" back\\slash\nline\u0001end"" .
 :S pass:hasModelComponentID ""a.b"" .
 :S rdfs:seeAlso <http://example.org/m#a.b> .
-", Canonical(doc));
+"), Canonical(doc));
     }
 
     [TestMethod]
