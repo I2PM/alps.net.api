@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Alps.Api.Sisi;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Alps.Api.Tests;
 
@@ -17,9 +18,9 @@ public static class SuiteFiles
         new[] { new KeyValuePair<string, string>("reading.txt", "unreadable\n") };
 
     /// <summary>
-    /// The suite's files for a loaded document, by relative path, in the order of the TypeScript library's
-    /// documentFiles: load-issues.txt, reading.txt, snapshot.txt, validation.txt, then the files of SiSi and the model
-    /// check per model, sorted by IRI (sisi/ for one model, else sisi-&lt;id&gt;/).
+    /// The suite's files for a loaded document, by relative path: load-issues.txt, reading.txt, snapshot.txt,
+    /// validation.txt, canonical.ttl (not for a refused document) and content-hash.txt, then the files of SiSi and
+    /// the model check per model, sorted by IRI (sisi/ for one model, else sisi-&lt;id&gt;/).
     /// </summary>
     public static List<KeyValuePair<string, string>> DocumentFiles(PassDocument doc)
     {
@@ -30,6 +31,26 @@ public static class SuiteFiles
             new("snapshot.txt", Text(doc.ProcessModels.SelectMany(Snapshot))),
             new("validation.txt", Text(doc.Validate().Issues.Select(i => $"{i.Severity.ToConstantName()} {i.Rule} {i.ElementIri} | {OneLine(i.Message)}"))),
         };
+        // the canonical Turtle form and its hash, or "refused" for a document whose blank nodes do not form trees
+        string? canonical;
+        try
+        {
+            canonical = doc.Serialize(RdfFormat.CanonicalTurtle);
+        }
+        catch (InvalidOperationException)
+        {
+            canonical = null;
+        }
+        if (canonical != null)
+        {
+            files.Add(new("canonical.ttl", canonical));
+            files.Add(new("content-hash.txt", doc.ContentHash() + "\n"));
+        }
+        else
+        {
+            Assert.ThrowsException<InvalidOperationException>(() => doc.ContentHash());
+            files.Add(new("content-hash.txt", "refused\n"));
+        }
         var models = doc.ProcessModels;
         foreach (var m in models)
         {

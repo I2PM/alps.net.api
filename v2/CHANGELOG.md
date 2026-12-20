@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- New: the canonical Turtle form, `RdfFormat.CanonicalTurtle`, which every PASS library writes byte for byte the same
+  for the same model: one statement per line, sorted, fixed prefixes, blank node names computed from their content;
+  made for git diffs and merges (alps.conformance's FORMAT.md, `canonical.ttl`). Reading it is reading Turtle; no file
+  extension selects it. New: `doc.Save(path, format, options)` saves in a named format, whatever the file name.
+  New: `doc.ContentHash()`, the lowercase hexadecimal SHA-256 of the canonical form, equal for equal models in every
+  library. A document whose blank nodes do not form trees, or with a language tag Turtle cannot write (such as
+  `en_US`, possible from RDF/XML), is refused (`InvalidOperationException`; `Save` throws an `IOException` and leaves
+  the file as it was). There is no command line in C#; the Java, Python, TypeScript and Rust
+  libraries have one.
+- Saving in RDF/XML is refused (an error, nothing written), as in Java, if an IRI or literal has a character XML 1.0
+  does not allow: U+0000-U+0008, U+000B, U+000C, U+000E-U+001F, U+FFFE, U+FFFF. Such a file could not be read back.
+  The other formats still write it.
+- Fix: values of `rdf:parseType="Literal"` in RDF/XML (`rdf:XMLLiteral`) are read as Jena reads them: the content as
+  written, with its whitespace, without the `xmlns=""` that dotNetRDF added, namespace declarations where they are used,
+  attributes sorted. dotNetRDF dropped the whitespace between elements. Found by the canonical form of
+  alps.conformance's Example5.owl.
 - New: [Getting started](docs/GETTING_STARTED.md), a tutorial whose program and output a test keeps up to date.
 - The install instructions add the release folder as a package source, so the dependencies still come from nuget.org.
 - New: `doc.ElementById<Subject>("Customer")` finds an element of a given kind by its ID, without a cast.

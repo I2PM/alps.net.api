@@ -74,6 +74,8 @@ public class ConformanceTests
             Assert.AreEqual(0, notExpected.Count, $"{scenario}.{suffix}: not expected:\n{string.Join("\n", notExpected)}");
             Assert.AreEqual(0, missing.Count, $"{scenario}.{suffix}: missing:\n{string.Join("\n", missing)}");
         }
+        var canonical = File.ReadAllText(Path.Combine(suite, "expected", "scenarios", $"{scenario}.canonical.ttl"));
+        Assertions.SameText(canonical, doc.Serialize(RdfFormat.CanonicalTurtle), $"{scenario}.canonical.ttl");
     }
 }
 

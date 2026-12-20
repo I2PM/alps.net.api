@@ -177,6 +177,28 @@ public class ReadingTests
     }
 
     [TestMethod]
+    public void RdfXmlIsRefusedForCharactersXmlDoesNotAllow()
+    {
+        // as Java (Jena): such a file could not be read back; tab, line feed and carriage return are fine
+        var ok = PassDocument.Parse("<http://x/s> <http://x/p#v> \"tab\\t lf\\n cr\\r \\u00FC\" .", new ParseOptions { Format = RdfFormat.Turtle });
+        StringAssert.Contains(ok.Serialize(RdfFormat.RdfXml), "tab\t lf\n cr");
+        foreach (var bad in new[] { "\\u0001", "\\u0008", "\\u000B", "\\u000C", "\\u000E", "\\u001F", "\\uFFFE", "\\uFFFF" })
+        {
+            var doc = PassDocument.Parse($"<http://x/s> <http://x/p#v> \"a{bad}b\" .", new ParseOptions { Format = RdfFormat.Turtle });
+            var e = Assert.ThrowsException<System.InvalidOperationException>(() => doc.Serialize(RdfFormat.RdfXml), bad);
+            StringAssert.StartsWith(e.Message, "Could not write the document as RDF_XML: cannot encode (char) ");
+            foreach (var format in new[] { RdfFormat.Turtle, RdfFormat.NTriples, RdfFormat.JsonLd }) Assert.IsTrue(doc.Serialize(format).Length > 0);
+            var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), System.Guid.NewGuid() + ".owl");
+            Assert.ThrowsException<System.IO.IOException>(() => doc.Save(path));
+            Assert.IsFalse(System.IO.File.Exists(path), "nothing written");
+        }
+        // in an IRI too
+        var iri = PassDocument.Create("http://x/m");
+        iri.RawGraph.Add(RdfTerm.Iri("http://x/s\u0001"), RdfTerm.Iri("http://x/p#v"), RdfTerm.Literal("x"));
+        Assert.ThrowsException<System.InvalidOperationException>(() => iri.Serialize(RdfFormat.RdfXml));
+    }
+
+    [TestMethod]
     public void NamespacesAreCheckedAsJena()
     {
         // what Jena's RDF/XML writer accepts as the namespace of a property (alps.java.api 1.1.1, Jena 6.3)

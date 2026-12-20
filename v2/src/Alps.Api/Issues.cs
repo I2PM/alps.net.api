@@ -15,6 +15,15 @@ namespace Alps.Api
         NTriples,
         /// <summary>JSON-LD (.jsonld, .json); Protégé can also write it into .owl files.</summary>
         JsonLd,
+        /// <summary>
+        /// Turtle in the canonical form shared by all PASS libraries: one statement per line, sorted, with fixed
+        /// prefixes, so that every library writes the same text for the same model and git can diff and merge it line
+        /// by line. Reading it is reading Turtle. No file extension selects it; name it when saving
+        /// (<see cref="PassDocument.Save(string, RdfFormat, SaveOptions?)"/>). A document whose blank nodes do not
+        /// form trees (one is the object of several statements, or can reach itself), or with a language tag Turtle
+        /// cannot write (such as <c>en_US</c>, possible from RDF/XML), cannot be written in this form.
+        /// </summary>
+        CanonicalTurtle,
     }
 
     /// <summary>What to do with IRIs that are not valid, such as <c>...#[Test]_Model</c> or <c>.../SID 18</c>.</summary>

@@ -118,6 +118,7 @@ namespace Alps.Api
             var baseIri = options.BaseIri ?? DefaultBase;
             var text = textData ?? IriRepair.DecodeUtf8(data!);
             var format = options.Format ?? RdfParsers.DetectFormat(text, RdfFormats.FromFileName(name));
+            if (format == RdfFormat.CanonicalTurtle) format = RdfFormat.Turtle; // reading it is reading Turtle
             if (format == null) throw new UnreadableDocumentException($"Unknown RDF format: {(name.Length > 0 ? name : "(text)")}");
             var formatName = format.Value.ToConstantName();
             var repair = options.IriHandling == IriHandling.Repair;
@@ -331,13 +332,31 @@ namespace Alps.Api
         /// </summary>
         /// <exception cref="InvalidOperationException">
         /// The document cannot be written in this format, as in Java: RDF/XML needs every property IRI to end in an XML
-        /// name (split as Jena splits it) after a namespace Jena accepts, such as not <c>urn:x-props:</c>.
+        /// name (split as Jena splits it) after a namespace Jena accepts, such as not <c>urn:x-props:</c>, and no IRI
+        /// or literal with a character XML 1.0 does not allow (U+0000-U+0008, U+000B, U+000C, U+000E-U+001F, U+FFFE,
+        /// U+FFFF); <see cref="RdfFormat.CanonicalTurtle"/> needs the blank nodes to form trees and language tags
+        /// Turtle can write.
         /// </exception>
         public string Serialize(RdfFormat format, Links links = Links.BothDirections)
         {
             var graph = links == Links.BothDirections ? Hierarchy.WithInverseLinks(raw, Hierarchy) : raw;
-            return RdfWriters.Write(graph, format, prefixes);
+            return format == RdfFormat.CanonicalTurtle ? CanonicalTurtleOf(graph) : RdfWriters.Write(graph, format, prefixes);
         }
+
+        /// <summary>
+        /// The content hash: the lowercase hexadecimal SHA-256 of the document in
+        /// <see cref="RdfFormat.CanonicalTurtle"/> with the default save options (links in both directions). Equal
+        /// documents have equal hashes, in every PASS library, whatever file format and statement order they were
+        /// loaded from; any change of a statement changes it.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">
+        /// The document's blank nodes do not form trees, or it has a language tag Turtle cannot write (see
+        /// <see cref="RdfFormat.CanonicalTurtle"/>).
+        /// </exception>
+        public string ContentHash() => CanonicalTurtle.Sha256(Serialize(RdfFormat.CanonicalTurtle));
+
+        private string CanonicalTurtleOf(PassGraph graph) =>
+            CanonicalTurtle.Write(graph, ProcessModels.Select(m => m.Iri).ToList());
 
         /// <summary>
         /// Saves the document as UTF-8. The format defaults to the one the file name suggests; links are written in
@@ -354,6 +373,20 @@ namespace Alps.Api
         {
             var format = options?.Format ?? RdfFormats.FromFileName(path)
                 ?? throw new ArgumentException($"Cannot tell the format from the file name: {path}", nameof(path));
+            Save(path, format, options);
+        }
+
+        /// <summary>
+        /// Saves the document as UTF-8 in the given format, for example <see cref="RdfFormat.CanonicalTurtle"/>, whatever
+        /// the file name (it wins over <see cref="SaveOptions.Format"/>). Otherwise as
+        /// <see cref="Save(string, SaveOptions?)"/>.
+        /// </summary>
+        /// <exception cref="IOException">
+        /// Validation before saving found errors, the document cannot be written in the format (see
+        /// <see cref="Serialize"/>; the file is then left as it was), or the file cannot be written.
+        /// </exception>
+        public void Save(string path, RdfFormat format, SaveOptions? options = null)
+        {
             var validation = validationOptions;
             if (validation.ValidateOnSave && validation.Enabled)
             {

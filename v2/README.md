@@ -108,9 +108,11 @@ SiSi's `Severity` (`Note`, `Warning`, `Error`) is a different type than the vali
 
 ## Features
 
-- Load RDF/XML, JSON-LD, Turtle and N-Triples; RDF/XML and JSON-LD are told apart by content. Save in any of them;
+- Load RDF/XML, JSON-LD, Turtle and N-Triples; RDF/XML and JSON-LD are told apart by content. Save in any of them,
+  or in the canonical Turtle form shared by all PASS libraries, with a content hash (see below);
   as in Java, RDF/XML is refused (with an error, nothing written) for a property IRI that does not end in an XML name
-  or whose namespace Jena does not accept (`urn:x-props:`).
+  or whose namespace Jena does not accept (`urn:x-props:`), and for an IRI or literal with a character XML 1.0 does
+  not allow (control characters other than tab, line feed and carriage return; U+FFFE, U+FFFF).
 - Typed views for process models, layers, subjects, behaviors, states, transitions, conditions, message
   specifications and message exchanges, with kinds (enums) instead of a class per ontology class.
 - Reading through inference over the Standard PASS 1.1.0 and ALPS 0.9.0 ontologies (class and property
@@ -145,13 +147,37 @@ SiSi's `Severity` (`Note`, `Warning`, `Error`) is a different type than the vali
 - What the library needs from the ontologies is generated into the code (`tools/generate.mjs`), so nothing is
   parsed at startup.
 
+## Canonical Turtle and the content hash
+
+`RdfFormat.CanonicalTurtle` is a Turtle form that every PASS library (Java, Python, TypeScript, C#, Rust) writes byte
+for byte the same for the same model, made for git: one statement per line, sorted, fixed prefixes, and blank node
+names computed from their content. A change to a model is then a change of single lines, and merges rarely conflict
+for no reason. The exact rules are in FORMAT.md of [alps.conformance](https://github.com/I2PM/alps.conformance).
+
+```csharp
+doc.Save("order.ttl", RdfFormat.CanonicalTurtle);           // no file extension selects it: name it
+var text = doc.Serialize(RdfFormat.CanonicalTurtle);        // the same as text
+var hash = doc.ContentHash();                               // lowercase hex SHA-256 of the canonical form
+```
+
+Reading the form is reading Turtle: load it like any `.ttl` file. `ContentHash()` is equal for equal models in every
+library, whatever format and statement order they were loaded from, and any change of a statement changes it. A
+document whose blank nodes do not form trees (a blank node that is the object of several statements, or that can
+reach itself), or with a language tag that Turtle cannot write (such as `en_US`, possible in RDF/XML), has no
+canonical form: `ContentHash()` and `Serialize` throw an `InvalidOperationException`, and `Save`
+an `IOException`, leaving the file as it was. All models seen so far meet this.
+
+The C# library has no command line. To convert files or print their hashes, use the command line of the Java, Python,
+TypeScript or Rust library, or do it in code as above.
+
 ## Same results as the other libraries
 
 `tests/Alps.Api.Tests/ConformanceTests.cs` checks the library against the shared conformance suite,
 [alps.conformance](https://github.com/I2PM/alps.conformance) (found next to this repository or through
-`ALPS_CONFORMANCE`): for each of its 42 models how it reads, its load issues, its validation findings, its snapshot,
+`ALPS_CONFORMANCE`): for each of its 44 models how it reads, its load issues, its validation findings, its snapshot,
 its SiSi reports (`subjects.csv`, `end-states.csv`, `findings.csv`) and its model check (`model-check.json`, and
-`model-check-validated.json` with a reused validation), and the statements every editing scenario saves. Every file of
+`model-check-validated.json` with a reused validation), its canonical Turtle form and content hash, and the
+statements and the canonical form every editing scenario saves. Every file of
 the reference must be produced and equal byte for byte. `RealModelsTests.cs` does the same for folders of real models
 (see the comment in the file); on 2026-12-16 all 30 real models read, validate, snapshot, simulate and check the same
 as in Java 1.1.1. The suite runs in CI (`.github/workflows/net-v2.yml`) on .NET 8 and .NET Framework 4.8.

@@ -267,6 +267,25 @@ namespace Alps.Api.Internal
                 var ns = p.Substring(0, Text.JenaSplit(p));
                 if (!IsRdfNamespace(ns)) throw new InvalidOperationException($"Could not write the document as RDF_XML: Not an RDF IRI: <{ns}>");
             }
+            // as Jena: a character XML 1.0 does not allow cannot be written (tab, LF and CR can)
+            foreach (var t in triples)
+            {
+                foreach (var term in new[] { t.Subject, t.Predicate, t.Object })
+                {
+                    if (term.IsBlankNode) continue;
+                    foreach (var text in new[] { term.Value, term.Datatype })
+                    {
+                        foreach (var c in text)
+                        {
+                            if ((c < 0x20 && c != '\t' && c != '\n' && c != '\r') || c == '\uFFFE' || c == '\uFFFF')
+                            {
+                                throw new InvalidOperationException(
+                                    $"Could not write the document as RDF_XML: cannot encode (char) {c} in context XML");
+                            }
+                        }
+                    }
+                }
+            }
             var body = new StringBuilder();
             foreach (var group in triples.GroupBy(t => t.Subject))
             {

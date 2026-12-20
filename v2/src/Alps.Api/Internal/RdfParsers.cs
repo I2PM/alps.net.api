@@ -41,7 +41,10 @@ namespace Alps.Api.Internal
                 RdfFormat.NTriples => new NTriplesParser(NTriplesSyntax.Rdf11),
                 _ => new RdfXmlParser(),
             };
-            reader.Load(g, new StringReader(text));
+            // RDF/XML: rdf:XMLLiteral values as Jena writes them (see XmlLiterals)
+            var parsed = text;
+            if (format == RdfFormat.RdfXml) converter.XmlLiterals = XmlLiterals.Prepare(ref parsed);
+            reader.Load(g, new StringReader(parsed));
             // Turtle and RDF/XML: IRIs as written and resolved, not as System.Uri normalizes them
             if (format != RdfFormat.NTriples) converter.Iris = RawIris.Of(text, format, baseIri);
             converter.Languages = LanguageTags.Of(text, format);
@@ -76,6 +79,8 @@ namespace Alps.Api.Internal
 
             public LanguageTags? Languages { get; set; }
 
+            public XmlLiterals? XmlLiterals { get; set; }
+
             private string Iri(Uri uri) => Iris?.Restore(uri.OriginalString) ?? uri.OriginalString;
 
             public RdfTriple Triple(Triple t) => new RdfTriple(Term(t.Subject), Term(t.Predicate), Term(t.Object));
@@ -94,7 +99,7 @@ namespace Alps.Api.Internal
                     case ILiteralNode l:
                         term = !string.IsNullOrEmpty(l.Language)
                             ? RdfTerm.LangLiteral(l.Value, Languages?.Restore(l.Language) ?? LanguageTags.Format(l.Language))
-                            : RdfTerm.Literal(l.Value, l.DataType == null ? null : Iri(l.DataType));
+                            : RdfTerm.Literal(XmlLiteralValue(l) ?? l.Value, l.DataType == null ? null : Iri(l.DataType));
                         break;
                     default:
                         throw new UnreadableDocumentException($"Unsupported RDF node: {node}");
@@ -102,6 +107,9 @@ namespace Alps.Api.Internal
                 cache[node] = term;
                 return term;
             }
+
+            private string? XmlLiteralValue(ILiteralNode l) =>
+                XmlLiterals != null && l.DataType?.OriginalString == XmlLiterals.XmlLiteralType ? XmlLiterals.Restore(l.Value) : null;
         }
     }
 }
