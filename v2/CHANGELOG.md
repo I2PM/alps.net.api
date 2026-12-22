@@ -11,6 +11,11 @@
   `en_US`, possible from RDF/XML), is refused (`InvalidOperationException`; `Save` throws an `IOException` and leaves
   the file as it was). There is no command line in C#; the Java, Python, TypeScript and Rust
   libraries have one.
+- New: `PassMerge.ThreeWay(baseDocument, ours, theirs)`, a three-way merge of PASS models (`MergeResult` with
+  `Merged`, `Conflicts` and `IsClean`), with conflicts of the kinds `Value`, `Deleted` and `Invalid`
+  (`MergeConflict.Text` is the line all PASS libraries write; alps.conformance's FORMAT.md, merges). There is no
+  command line in C#; for git's merge driver use the `merge` command of the Java, Python, TypeScript or Rust library
+  (see the README).
 - Saving in RDF/XML is refused (an error, nothing written), as in Java, if an IRI or literal has a character XML 1.0
   does not allow: U+0000-U+0008, U+000B, U+000C, U+000E-U+001F, U+FFFE, U+FFFF. Such a file could not be read back.
   The other formats still write it.

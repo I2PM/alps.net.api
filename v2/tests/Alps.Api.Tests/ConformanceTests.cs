@@ -37,6 +37,17 @@ public class ConformanceTests
         }
     }
 
+    public static IEnumerable<object[]> Merges()
+    {
+        var suite = Conformance.Suite;
+        if (suite == null) yield break;
+        foreach (var name in Directory.GetDirectories(Path.Combine(suite, "merges"))
+                     .Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal))
+        {
+            yield return new object[] { name! };
+        }
+    }
+
     public static string DisplayName(MethodInfo method, object[] data) => $"{method.Name} {data[0]}";
 
     [TestMethod]
@@ -76,6 +87,32 @@ public class ConformanceTests
         }
         var canonical = File.ReadAllText(Path.Combine(suite, "expected", "scenarios", $"{scenario}.canonical.ttl"));
         Assertions.SameText(canonical, doc.Serialize(RdfFormat.CanonicalTurtle), $"{scenario}.canonical.ttl");
+    }
+
+    [DataTestMethod]
+    [DynamicData(nameof(Merges), DynamicDataSourceType.Method, DynamicDataDisplayName = nameof(DisplayName))]
+    public void Merge(string merge)
+    {
+        var suite = Conformance.Suite!;
+        var dir = Path.Combine(suite, "merges", merge);
+        var expected = Path.Combine(suite, "expected", "merges", merge);
+        string conflicts;
+        string? merged = null;
+        try
+        {
+            var result = PassMerge.ThreeWay(Conformance.MergeInput(dir, "base"), Conformance.MergeInput(dir, "ours"),
+                Conformance.MergeInput(dir, "theirs"));
+            merged = result.Merged.Serialize(RdfFormat.CanonicalTurtle);
+            conflicts = string.Concat(result.Conflicts.Select(c => c.Text + "\n"));
+        }
+        catch (InvalidOperationException)
+        {
+            conflicts = "refused\n";
+        }
+        Assertions.SameText(File.ReadAllText(Path.Combine(expected, "conflicts.txt")), conflicts, $"{merge}: conflicts.txt");
+        var mergedFile = Path.Combine(expected, "merged.ttl");
+        Assert.AreEqual(File.Exists(mergedFile), merged != null, $"{merge}: merged.ttl expected: {File.Exists(mergedFile)}");
+        if (merged != null) Assertions.SameText(File.ReadAllText(mergedFile), merged, $"{merge}: merged.ttl");
     }
 }
 

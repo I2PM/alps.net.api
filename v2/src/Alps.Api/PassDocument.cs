@@ -355,6 +355,10 @@ namespace Alps.Api
         /// </exception>
         public string ContentHash() => CanonicalTurtle.Sha256(Serialize(RdfFormat.CanonicalTurtle));
 
+        /// <summary>The default save statements as canonical terms (for <see cref="PassMerge"/>).</summary>
+        internal List<CanonicalTurtle.Terms> CanonicalTerms() =>
+            CanonicalTurtle.StatementTerms(Hierarchy.WithInverseLinks(raw, Hierarchy));
+
         private string CanonicalTurtleOf(PassGraph graph) =>
             CanonicalTurtle.Write(graph, ProcessModels.Select(m => m.Iri).ToList());
 

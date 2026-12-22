@@ -75,6 +75,38 @@ namespace Alps.Api.Internal
             return out_.ToString();
         }
 
+        /// <summary>A statement as its three canonical terms (full IRIs, canonical blank node names), as in the sort key.</summary>
+        internal sealed class Terms
+        {
+            public Terms(string subject, string predicate, string obj)
+            {
+                Subject = subject;
+                Predicate = predicate;
+                Object = obj;
+            }
+
+            public string Subject { get; }
+            public string Predicate { get; }
+            public string Object { get; }
+
+            /// <summary>The sort key: the N-Triples line.</summary>
+            public string Line => Subject + " " + Predicate + " " + Object + " .";
+        }
+
+        /// <summary>The statements of <paramref name="graph"/> as canonical terms, with the same refusals as <see cref="Write"/>.</summary>
+        /// <exception cref="InvalidOperationException">As <see cref="Write"/>.</exception>
+        public static List<Terms> StatementTerms(PassGraph graph)
+        {
+            var statements = graph.Triples;
+            var names = BlankNodeNames(statements);
+            var result = new List<Terms>(statements.Count);
+            foreach (var s in statements) result.Add(new Terms(Term(s.Subject, names), Iri(s.Predicate.Value), Term(s.Object, names)));
+            return result;
+        }
+
+        /// <summary>The full term of an IRI, as in the sort key.</summary>
+        public static string IriTerm(string iri) => Iri(iri);
+
         /// <summary>The lowercase hexadecimal SHA-256 of the UTF-8 bytes of <paramref name="text"/>.</summary>
         public static string Sha256(string text)
         {

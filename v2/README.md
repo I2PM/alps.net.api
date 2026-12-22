@@ -170,14 +170,53 @@ an `IOException`, leaving the file as it was. All models seen so far meet this.
 The C# library has no command line. To convert files or print their hashes, use the command line of the Java, Python,
 TypeScript or Rust library, or do it in code as above.
 
+## Merging models, and git
+
+`PassMerge.ThreeWay(baseDocument, ours, theirs)` combines two edits of one model: what either side added or removed
+is added or removed, compared statement by statement (the direction of a link, the file format and the statement
+order do not matter). Where the edits collide, it reports conflicts:
+
+- `MergeConflictKind.Value`: both sides changed a value that can only have one, differently (a label in one language,
+  a transition's target, a behavior's initial state, a duration, ...); the merged model then has both values;
+- `MergeConflictKind.Deleted`: one side deleted an element the other side changed;
+- `MergeConflictKind.Invalid`: the merged model has a validation error neither side had.
+
+```csharp
+var r = PassMerge.ThreeWay(baseDocument, ours, theirs);
+foreach (var c in r.Conflicts) Console.WriteLine(c);  // VALUE <...#Customer> <...#hasModelComponentLabel> @en | base: ... | ours: ... | theirs: ...
+r.Merged.Save("model.ttl", RdfFormat.CanonicalTurtle); // r.IsClean: no conflicts
+```
+
+A document the canonical form refuses cannot be merged (`InvalidOperationException`). The documents are not changed;
+the merged one has ours' base IRI.
+
+For git, a merge driver merges models statement by statement on `git merge` and `git pull`. The C# library has no
+command line; use the `merge` command of the Java, Python, TypeScript or Rust library, which all merge alike. Keep the
+models in canonical Turtle (`.ttl`) and tell git about the driver, for example with Java's:
+
+```sh
+# .gitattributes in the repository
+*.ttl text eol=lf merge=pass
+
+# once per clone (or in ~/.gitconfig)
+git config merge.pass.name "PASS model merge"
+git config merge.pass.driver "java -jar /path/to/alps-java-api-1.1.1-all.jar merge %O %A %B --path %P"
+```
+
+With conflicts, git marks the file as conflicted; the file holds the merged model with both values and lists the
+conflicts in comments at the top. Fix it in any tool (also with this library), save, and `git add` it. Merge buttons
+on GitHub or GitLab do not run merge drivers: merge such branches locally. The rules are specified in
+alps.conformance's [FORMAT.md](https://github.com/I2PM/alps.conformance/blob/main/FORMAT.md), the same in every PASS
+library.
+
 ## Same results as the other libraries
 
 `tests/Alps.Api.Tests/ConformanceTests.cs` checks the library against the shared conformance suite,
 [alps.conformance](https://github.com/I2PM/alps.conformance) (found next to this repository or through
 `ALPS_CONFORMANCE`): for each of its 44 models how it reads, its load issues, its validation findings, its snapshot,
 its SiSi reports (`subjects.csv`, `end-states.csv`, `findings.csv`) and its model check (`model-check.json`, and
-`model-check-validated.json` with a reused validation), its canonical Turtle form and content hash, and the
-statements and the canonical form every editing scenario saves. Every file of
+`model-check-validated.json` with a reused validation), its canonical Turtle form and content hash, the
+statements and the canonical form every editing scenario saves, and the result and conflicts of every merge case. Every file of
 the reference must be produced and equal byte for byte. `RealModelsTests.cs` does the same for folders of real models
 (see the comment in the file); on 2026-12-16 all 30 real models read, validate, snapshot, simulate and check the same
 as in Java 1.1.1. The suite runs in CI (`.github/workflows/net-v2.yml`) on .NET 8 and .NET Framework 4.8.

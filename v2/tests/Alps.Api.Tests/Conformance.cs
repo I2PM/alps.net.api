@@ -51,6 +51,14 @@ public static class Conformance
         return SuiteFiles.DocumentFiles(doc);
     }
 
+    /// <summary>base.*, ours.* or theirs.* of a merge case; an empty file is an empty document without any statement.</summary>
+    public static PassDocument MergeInput(string dir, string name)
+    {
+        var file = Directory.GetFiles(dir).FirstOrDefault(f => Path.GetFileName(f).StartsWith(name + ".", StringComparison.Ordinal))
+            ?? throw new FileNotFoundException($"no {name}.* in {dir}");
+        return new FileInfo(file).Length == 0 ? PassDocument.Parse("", new ParseOptions { Format = RdfFormat.NTriples }) : PassDocument.Load(file);
+    }
+
     // ---------------------------------------------------------------- editing scenarios
 
     public static PassDocument RunScenario(string suite, string scenarioFile)
