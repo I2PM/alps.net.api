@@ -16,6 +16,11 @@
   (`MergeConflict.Text` is the line all PASS libraries write; alps.conformance's FORMAT.md, merges). There is no
   command line in C#; for git's merge driver use the `merge` command of the Java, Python, TypeScript or Rust library
   (see the README).
+- New: `PassDocument.Open(location)` opens a model from where it is stored and `doc.Save()` writes it back, but never
+  over a change by someone else (`ConcurrentChangeException`); `doc.MergeWithStored()` combines both versions.
+  `doc.SaveAs(location)` moves the document; `doc.Location` and `doc.HasUnsavedChanges` tell where it is stored and
+  whether it has changed. `IModelLocation` stands for the place: files now (`ModelLocation.Of`, `ModelLocation.File`),
+  own kinds of storage by implementing it.
 - Saving in RDF/XML is refused (an error, nothing written), as in Java, if an IRI or literal has a character XML 1.0
   does not allow: U+0000-U+0008, U+000B, U+000C, U+000E-U+001F, U+FFFE, U+FFFF. Such a file could not be read back.
   The other formats still write it.

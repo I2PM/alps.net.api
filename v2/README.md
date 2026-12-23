@@ -170,6 +170,40 @@ an `IOException`, leaving the file as it was. All models seen so far meet this.
 The C# library has no command line. To convert files or print their hashes, use the command line of the Java, Python,
 TypeScript or Rust library, or do it in code as above.
 
+## Files, and other places
+
+`PassDocument.Open` opens a model from the place where it is stored, and `Save()` writes it back there:
+
+```csharp
+var doc = PassDocument.Open("order.ttl");   // a file path or file: URI, e.g. from a configuration file
+// ... edit ...
+doc.Save();
+```
+
+`Save()` never overwrites the work of others. If the stored model has changed since it was opened, it writes nothing
+and throws a `ConcurrentChangeException`; `MergeWithStored()` then combines both versions (see
+[below](#merging-models-and-git)):
+
+```csharp
+try
+{
+    doc.Save();
+}
+catch (ConcurrentChangeException)
+{
+    var r = doc.MergeWithStored();          // my changes + what is stored now
+    if (r.IsClean) r.Merged.Save();         // otherwise look at r.Conflicts first
+}
+```
+
+Without changes (`HasUnsavedChanges`), `Save()` leaves the file alone. `.ttl` files are written in canonical Turtle,
+the form made for git. `doc.SaveAs(ModelLocation.File(path))` moves a document to another place, replacing what is
+there; `doc.Save(path)` writes a copy. For files, the check and the writing are two steps, so a change in the very
+moment between them goes unnoticed.
+
+Other kinds of storage, such as a database, are added by implementing `IModelLocation`: a name, a format, and methods
+that read and write a model as bytes with a revision. The rest of the program stays the same.
+
 ## Merging models, and git
 
 `PassMerge.ThreeWay(baseDocument, ours, theirs)` combines two edits of one model: what either side added or removed

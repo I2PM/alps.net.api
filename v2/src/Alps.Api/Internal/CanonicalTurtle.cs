@@ -108,10 +108,13 @@ namespace Alps.Api.Internal
         public static string IriTerm(string iri) => Iri(iri);
 
         /// <summary>The lowercase hexadecimal SHA-256 of the UTF-8 bytes of <paramref name="text"/>.</summary>
-        public static string Sha256(string text)
+        public static string Sha256(string text) => Sha256(new UTF8Encoding(false).GetBytes(text));
+
+        /// <summary>The lowercase hexadecimal SHA-256 of the bytes.</summary>
+        public static string Sha256(byte[] bytes)
         {
             byte[] digest;
-            using (var sha = SHA256.Create()) digest = sha.ComputeHash(new UTF8Encoding(false).GetBytes(text));
+            using (var sha = SHA256.Create()) digest = sha.ComputeHash(bytes);
             var hex = new StringBuilder(64);
             foreach (var b in digest) hex.Append(b.ToString("x2", CultureInfo.InvariantCulture));
             return hex.ToString();

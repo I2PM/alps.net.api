@@ -40,6 +40,15 @@ namespace Alps.Api
         private ValidationReport? lastValidation;
         private long lastValidationRevision = -1;
         private ValidationOptions? lastValidationOptions;
+        /// <summary>
+        /// Where the document is stored, and the stored state it started from: its revision, and its content as the base
+        /// of a merge. Null without a location.
+        /// </summary>
+        private Origin? origin;
+        /// <summary>The <see cref="Revision"/> that is stored at the origin; -1 if the document differs from it from the start.</summary>
+        private long storedRevision = -1;
+        /// <summary>Whether the document was read with <see cref="IriHandling.Strict"/>, which then holds for merges, too.</summary>
+        private bool strictIris;
 
         private PassDocument(PassGraph raw, string baseIri, IReadOnlyList<LoadIssue>? loadIssues = null,
             IEnumerable<KeyValuePair<string, string>>? extraPrefixes = null)
@@ -94,6 +103,41 @@ namespace Alps.Api
                 Validation = options?.Validation,
             };
             return Parse(data, parse);
+        }
+
+        /// <summary>
+        /// Opens the model stored at a location, given as text: a file path or a <c>file:</c> URI (see
+        /// <see cref="ModelLocation.Of"/>). <see cref="Save()"/> writes it back there.
+        /// </summary>
+        /// <exception cref="ArgumentException">The text names a kind of location that is not supported.</exception>
+        /// <exception cref="FileNotFoundException">There is no model at the location.</exception>
+        /// <exception cref="UnreadableDocumentException">The stored model is not a readable RDF document.</exception>
+        /// <exception cref="InvalidIriException">In strict mode: the document has invalid IRIs.</exception>
+        public static PassDocument Open(string location, LoadOptions? options = null) => Open(ModelLocation.Of(location), options);
+
+        /// <summary>
+        /// Opens the model stored at a location, as <see cref="Load"/> does for a file; <see cref="Save()"/> writes it
+        /// back there.
+        /// </summary>
+        /// <exception cref="FileNotFoundException">There is no model at the location.</exception>
+        /// <exception cref="UnreadableDocumentException">The stored model is not a readable RDF document.</exception>
+        /// <exception cref="InvalidIriException">In strict mode: the document has invalid IRIs.</exception>
+        public static PassDocument Open(IModelLocation location, LoadOptions? options = null)
+        {
+            if (location == null) throw new ArgumentNullException(nameof(location));
+            var stored = location.Read();
+            var doc = Parse(stored.Content, new ParseOptions
+            {
+                Name = location.Name,
+                Format = stored.Format,
+                BaseIri = stored.BaseIri,
+                IriHandling = options?.IriHandling ?? IriHandling.Repair,
+                OnIssue = options?.OnIssue,
+                Validation = options?.Validation,
+            });
+            doc.origin = new Origin(location, stored);
+            doc.storedRevision = doc.Revision;
+            return doc;
         }
 
         /// <summary>
@@ -159,6 +203,7 @@ namespace Alps.Api
             var declared = raw.Subjects(Type, RdfTerm.Iri(Owl + "Ontology")).Where(s => s.IsIri).Select(s => s.Value)
                 .OrderBy(s => s, StringComparer.Ordinal).ToList();
             var doc = new PassDocument(raw, declared.Count > 0 ? declared[0] : baseIri, issues);
+            doc.strictIris = options.IriHandling == IriHandling.Strict;
             var validation = options.Validation;
             if (validation != null)
             {
@@ -363,7 +408,114 @@ namespace Alps.Api
             CanonicalTurtle.Write(graph, ProcessModels.Select(m => m.Iri).ToList());
 
         /// <summary>
-        /// Saves the document as UTF-8. The format defaults to the one the file name suggests; links are written in
+        /// Where the document was opened or last saved with <see cref="SaveAs"/>; null for documents that were created,
+        /// loaded or parsed.
+        /// </summary>
+        public IModelLocation? Location => origin?.Location;
+
+        /// <summary>
+        /// Whether the document has changes that are not stored at its <see cref="Location"/>. True for a document
+        /// without a location.
+        /// </summary>
+        public bool HasUnsavedChanges => origin == null || storedRevision != Revision;
+
+        /// <summary>
+        /// Saves the document back to its <see cref="Location"/>. Does nothing without changes
+        /// (<see cref="HasUnsavedChanges"/>). Validates first if the <see cref="ValidationOptions"/> say so.
+        /// </summary>
+        /// <exception cref="ConcurrentChangeException">
+        /// Someone else changed the stored model since the document was opened or last saved. Nothing is written then, and
+        /// <see cref="MergeWithStored"/> helps.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// The document has no location (use <see cref="SaveAs"/>), or the location returned no revision.
+        /// </exception>
+        /// <exception cref="IOException">
+        /// Validation before saving found errors, the document cannot be written in the location's format, or the
+        /// location cannot be written.
+        /// </exception>
+        public void Save()
+        {
+            var from = RequireOrigin();
+            if (HasUnsavedChanges) Store(from.Location, from.Stored.Revision);
+        }
+
+        /// <summary>
+        /// Saves the document to a location, replacing what is stored there, and makes it the document's
+        /// <see cref="Location"/>. With the document's own location it overwrites the changes of others. If it fails,
+        /// the document keeps its location.
+        /// </summary>
+        /// <exception cref="IOException">
+        /// Validation before saving found errors, the document cannot be written in the location's format, or the
+        /// location cannot be written.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">The location returned no revision.</exception>
+        public void SaveAs(IModelLocation location) =>
+            Store(location ?? throw new ArgumentNullException(nameof(location)), null);
+
+        private void Store(IModelLocation location, string? expectedRevision)
+        {
+            var format = location.Format;
+            var content = ContentToSave(format, Links.BothDirections);
+            var revision = location.Write(content, expectedRevision);
+            // Without a revision, the next save would overwrite the changes of others unnoticed.
+            if (string.IsNullOrEmpty(revision)) throw new InvalidOperationException("The location gave no revision: " + location.Name);
+            origin = new Origin(location, new StoredModel(content, format, BaseIri, revision));
+            storedRevision = Revision;
+        }
+
+        /// <summary>
+        /// Merges this document with the model stored at its <see cref="Location"/> now, after <see cref="Save()"/>
+        /// failed with a <see cref="ConcurrentChangeException"/>: the base is the state that was opened or last saved,
+        /// <c>ours</c> this document, <c>theirs</c> the stored one (see <see cref="PassMerge"/>). This document is not
+        /// changed and nothing is stored. The merged document has the same location: look at the conflicts, then
+        /// <see cref="Save()"/> it.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">
+        /// The document has no location, or one of the documents cannot be merged (see <see cref="PassMerge.ThreeWay"/>).
+        /// </exception>
+        /// <exception cref="FileNotFoundException">The stored model no longer exists.</exception>
+        /// <exception cref="UnreadableDocumentException">The model stored now is not a readable RDF document.</exception>
+        public MergeResult MergeWithStored()
+        {
+            var from = RequireOrigin();
+            var now = from.Location.Read();
+            var result = PassMerge.ThreeWay(Reload(from.Stored, from.Location.Name), this, Reload(now, from.Location.Name));
+            var merged = result.Merged;
+            merged.origin = new Origin(from.Location, now);
+            merged.validationOptions = validationOptions;
+            merged.strictIris = strictIris;
+            return result;
+        }
+
+        /// <summary>Reads a stored state for a merge: like the document, but without telling listeners or validating.</summary>
+        private PassDocument Reload(StoredModel stored, string name) => Parse(stored.Content, new ParseOptions
+        {
+            Name = name,
+            Format = stored.Format,
+            BaseIri = stored.BaseIri,
+            IriHandling = strictIris ? IriHandling.Strict : IriHandling.Repair,
+        });
+
+        private Origin RequireOrigin() =>
+            origin ?? throw new InvalidOperationException("The document has no location; use SaveAs");
+
+        private sealed class Origin
+        {
+            public Origin(IModelLocation location, StoredModel stored)
+            {
+                Location = location;
+                Stored = stored;
+            }
+
+            public IModelLocation Location { get; }
+
+            public StoredModel Stored { get; }
+        }
+
+        /// <summary>
+        /// Saves a copy of the document to a file, as UTF-8; its <see cref="Location"/> and
+        /// <see cref="HasUnsavedChanges"/> stay as they are. The format defaults to the one the file name suggests; links are written in
         /// both directions unless <see cref="SaveOptions.Links"/> is <see cref="Links.AsStated"/>. With the document's
         /// <see cref="ValidationOptions"/>, it is validated first and, with
         /// <see cref="Api.ValidationOptions.RejectSaveWithErrors"/>, not saved if it has errors. The text is produced
@@ -389,7 +541,11 @@ namespace Alps.Api
         /// Validation before saving found errors, the document cannot be written in the format (see
         /// <see cref="Serialize"/>; the file is then left as it was), or the file cannot be written.
         /// </exception>
-        public void Save(string path, RdfFormat format, SaveOptions? options = null)
+        public void Save(string path, RdfFormat format, SaveOptions? options = null) =>
+            File.WriteAllBytes(path, ContentToSave(format, options?.Links ?? Links.BothDirections));
+
+        /// <summary>The bytes to save, after validating as the <see cref="ValidationOptions"/> say.</summary>
+        private byte[] ContentToSave(RdfFormat format, Links links)
         {
             var validation = validationOptions;
             if (validation.ValidateOnSave && validation.Enabled)
@@ -401,16 +557,14 @@ namespace Alps.Api
                     throw new IOException($"Not saved: validation found {report.Errors.Count} error(s)\n{report}");
                 }
             }
-            string text;
             try
             {
-                text = Serialize(format, options?.Links ?? Links.BothDirections);
+                return new UTF8Encoding(false).GetBytes(Serialize(format, links));
             }
             catch (InvalidOperationException e)
             {
                 throw new IOException(e.Message, e);
             }
-            File.WriteAllText(path, text, new UTF8Encoding(false));
         }
 
         // ---------------------------------------------------------------- internals for the views
