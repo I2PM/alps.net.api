@@ -102,8 +102,12 @@ namespace Alps.Api
 
         private static string PathOf(string fileUri)
         {
+            // Java writes file:/path; .NET reads that on Windows only, file:///path everywhere
+            var rest = fileUri.Substring("file:".Length);
+            var standard = rest.StartsWith("/", StringComparison.Ordinal) && !rest.StartsWith("//", StringComparison.Ordinal)
+                ? "file://" + rest : fileUri;
             // a file has no query or fragment; in a path these characters are written %3F and %23
-            if (fileUri.IndexOfAny(new[] { '?', '#' }) < 0 && Uri.TryCreate(fileUri, UriKind.Absolute, out var uri) && uri.IsFile)
+            if (fileUri.IndexOfAny(new[] { '?', '#' }) < 0 && Uri.TryCreate(standard, UriKind.Absolute, out var uri) && uri.IsFile)
             {
                 return uri.LocalPath;
             }
