@@ -213,7 +213,12 @@ public class ModelLocationTests
     {
         foreach (var url in new[] { "https://example.org/model", "http://example.org/model", "HTTPS://example.org/model" })
         {
-            StringAssert.Contains(Assert.ThrowsException<ArgumentException>(() => ModelLocation.Of(url)).Message, "not supported yet");
+            Assert.IsInstanceOfType(ModelLocation.Of(url), typeof(HttpLocation));
+            Assert.AreEqual(url, ModelLocation.Of(url).Name);
+        }
+        foreach (var mistyped in new[] { "https:/example.org/model", "HTTP:example.org/model", "http:" })
+        {
+            Assert.ThrowsException<ArgumentException>(() => ModelLocation.Of(mistyped), "not a file name");
         }
         // file: URIs with escaped characters, in any case and in Java's form with one slash
         var special = Path.Combine(dir, "ä b#c%20.ttl");

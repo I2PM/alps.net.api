@@ -19,8 +19,11 @@
 - New: `PassDocument.Open(location)` opens a model from where it is stored and `doc.Save()` writes it back, but never
   over a change by someone else (`ConcurrentChangeException`); `doc.MergeWithStored()` combines both versions.
   `doc.SaveAs(location)` moves the document; `doc.Location` and `doc.HasUnsavedChanges` tell where it is stored and
-  whether it has changed. `IModelLocation` stands for the place: files now (`ModelLocation.Of`, `ModelLocation.File`),
-  own kinds of storage by implementing it.
+  whether it has changed. `IModelLocation` stands for the place: files (`ModelLocation.Of`, `ModelLocation.File`),
+  servers, or own kinds of storage by implementing it.
+- New: models on a server. `PassDocument.Open("https://...")` works with triple stores that speak the SPARQL 1.1 Graph
+  Store Protocol (tested with Apache Jena Fuseki and Oxigraph) and with model files at any web address; `HttpLocation`
+  takes `ModelCredentials` for servers with a login. No new dependencies.
 - Saving in RDF/XML is refused (an error, nothing written), as in Java, if an IRI or literal has a character XML 1.0
   does not allow: U+0000-U+0008, U+000B, U+000C, U+000E-U+001F, U+FFFE, U+FFFF. Such a file could not be read back.
   The other formats still write it.

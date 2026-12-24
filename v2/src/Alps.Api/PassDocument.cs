@@ -106,11 +106,12 @@ namespace Alps.Api
         }
 
         /// <summary>
-        /// Opens the model stored at a location, given as text: a file path or a <c>file:</c> URI (see
-        /// <see cref="ModelLocation.Of"/>). <see cref="Save()"/> writes it back there.
+        /// Opens the model stored at a location, given as text: a file path, a <c>file:</c> URI or an
+        /// <c>https:</c> address (see <see cref="ModelLocation.Of"/>). <see cref="Save()"/> writes it back there.
         /// </summary>
-        /// <exception cref="ArgumentException">The text names a kind of location that is not supported.</exception>
+        /// <exception cref="ArgumentException">The text is not a valid address (see <see cref="ModelLocation.Of"/>).</exception>
         /// <exception cref="FileNotFoundException">There is no model at the location.</exception>
+        /// <exception cref="IOException">The location cannot be read, for example because a server does not answer.</exception>
         /// <exception cref="UnreadableDocumentException">The stored model is not a readable RDF document.</exception>
         /// <exception cref="InvalidIriException">In strict mode: the document has invalid IRIs.</exception>
         public static PassDocument Open(string location, LoadOptions? options = null) => Open(ModelLocation.Of(location), options);
@@ -120,6 +121,7 @@ namespace Alps.Api
         /// back there.
         /// </summary>
         /// <exception cref="FileNotFoundException">There is no model at the location.</exception>
+        /// <exception cref="IOException">The location cannot be read, for example because a server does not answer.</exception>
         /// <exception cref="UnreadableDocumentException">The stored model is not a readable RDF document.</exception>
         /// <exception cref="InvalidIriException">In strict mode: the document has invalid IRIs.</exception>
         public static PassDocument Open(IModelLocation location, LoadOptions? options = null)
@@ -195,7 +197,7 @@ namespace Alps.Api
             var literalLines = LiteralLines.Find(format.Value, source, raw.Triples);
             issues.AddRange(LiteralCheck.Check(raw.Triples, format == RdfFormat.JsonLd ? text : source, literalLines));
             foreach (var issue in issues) options.OnIssue?.Invoke(issue);
-            if (issues.Count > 0)
+            if (issues.Count > 0 && !options.Quiet)
             {
                 AlpsLogging.Logger(typeof(PassDocument)).LogWarning("Loaded {Name} with {Count} issue(s); first: {First}",
                     name.Length > 0 ? name : "a document", issues.Count, issues[0].Message);
@@ -475,6 +477,7 @@ namespace Alps.Api
         /// The document has no location, or one of the documents cannot be merged (see <see cref="PassMerge.ThreeWay"/>).
         /// </exception>
         /// <exception cref="FileNotFoundException">The stored model no longer exists.</exception>
+        /// <exception cref="IOException">The location cannot be read, for example because a server does not answer.</exception>
         /// <exception cref="UnreadableDocumentException">The model stored now is not a readable RDF document.</exception>
         public MergeResult MergeWithStored()
         {
@@ -488,13 +491,14 @@ namespace Alps.Api
             return result;
         }
 
-        /// <summary>Reads a stored state for a merge: like the document, but without telling listeners or validating.</summary>
+        /// <summary>Reads a stored state for a merge: like the document, but without logging, telling listeners or validating.</summary>
         private PassDocument Reload(StoredModel stored, string name) => Parse(stored.Content, new ParseOptions
         {
             Name = name,
             Format = stored.Format,
             BaseIri = stored.BaseIri,
             IriHandling = strictIris ? IriHandling.Strict : IriHandling.Repair,
+            Quiet = true,
         });
 
         private Origin RequireOrigin() =>

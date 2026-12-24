@@ -30,6 +30,9 @@ namespace Alps.Api
 
         /// <summary>The document's name (a file name), for the format and for messages.</summary>
         public string? Name { get; set; }
+
+        /// <summary>Load issues are not logged: for the library's own repeated readings of a model.</summary>
+        internal bool Quiet { get; set; }
     }
 
     /// <summary>Options for saving a document.</summary>

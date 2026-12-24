@@ -175,7 +175,7 @@ TypeScript or Rust library, or do it in code as above.
 `PassDocument.Open` opens a model from the place where it is stored, and `Save()` writes it back there:
 
 ```csharp
-var doc = PassDocument.Open("order.ttl");   // a file path or file: URI, e.g. from a configuration file
+var doc = PassDocument.Open("order.ttl");   // a file path or an https: address, e.g. from a configuration file
 // ... edit ...
 doc.Save();
 ```
@@ -200,6 +200,41 @@ Without changes (`HasUnsavedChanges`), `Save()` leaves the file alone. `.ttl` fi
 the form made for git. `doc.SaveAs(ModelLocation.File(path))` moves a document to another place, replacing what is
 there; `doc.Save(path)` writes a copy. For files, the check and the writing are two steps, so a change in the very
 moment between them goes unnoticed.
+
+### On a server
+
+The location can also be the address of a model on a server; nothing else in the program changes:
+
+```csharp
+var doc = PassDocument.Open("https://server/dataset/data?graph=http%3A%2F%2Fexample.org%2Forder");
+```
+
+This is a named graph of a triple store that speaks the SPARQL 1.1 Graph Store Protocol, such as
+[Apache Jena Fuseki](https://jena.apache.org/documentation/fuseki2/) or [Oxigraph](https://github.com/oxigraph/oxigraph)
+(both are tested). `HttpLocation.Graph` builds the address, and takes a login if the server wants one:
+
+```csharp
+var order = HttpLocation.Graph("https://server/dataset/data", "http://example.org/order")
+    .WithCredentials(ModelCredentials.Basic(user, password));      // or ModelCredentials.Bearer(token)
+var doc = PassDocument.Open(order);
+```
+
+Any other web address of a model file works too; saving needs a server that accepts `PUT` there.
+
+- **Changes of others** are noticed as with files: the library compares the model's content before writing. If the
+  server sends an `ETag`, the write is bound to exactly that state; Fuseki and Oxigraph send none, so a change in the
+  very moment between the check and the writing goes unnoticed.
+- **Logins** are sent over HTTPS only, or to your own computer, and never to another address the server points to
+  (`AllowPlainHttp()` permits plain HTTP). They do not belong into the address. `ModelCredentials.From(() => ...)` asks
+  the user or renews a token.
+- **Values** may come back written differently: Fuseki's database and Oxigraph store `007` as `7`; Oxigraph also stores
+  `PT0H30M` as `PT30M` and `xsd:positiveInteger` as `xsd:integer`. The library does not take that for a change.
+- **Waiting:** opening and saving block the calling thread, at most 60 seconds per request. They can be used on a UI
+  thread, such as in an Office add-in, without a deadlock; the window does not react meanwhile.
+- **Failures** are `IOException`s that say what is wrong; a missing model is a `FileNotFoundException`, as for files.
+- On .NET Framework, TLS 1.2 is used even if the host program allows only older versions. .NET Framework cannot ask for
+  a few unusual addresses, such as with `/../`, or, in a program made for a version before 4.5, `%2F` outside the query;
+  the library then refuses instead of asking for another address. Graphs are not affected.
 
 Other kinds of storage, such as a database, are added by implementing `IModelLocation`: a name, a format, and methods
 that read and write a model as bytes with a revision. The rest of the program stays the same.
@@ -277,6 +312,7 @@ dotnet build                     # netstandard2.0 and net8.0, no warnings
 dotnet test                      # unit tests and the conformance suite, on .NET 8 and (on Windows) .NET Framework 4.8
 dotnet test -f net48 -- RunConfiguration.TargetPlatform=x86   # .NET Framework in a 32-bit process, as in 32-bit Office
 ALPS_COMPARE="<models>=<expected>;..." dotnet test --filter RealModels   # real models, see RealModelsTests.cs
+ALPS_SERVERS="<graph store address>;<address>|<user>|<password>" dotnet test --filter RealServers   # test servers, see RealServersTests.cs
 node tools/generate.mjs          # after replacing an ontology or the shapes in resources/
 java tools/JavaCharsets.java     # Java's tables of single-byte charsets (Generated/JavaCharsets.cs)
 dotnet pack -c Release src/Alps.Api   # the NuGet package

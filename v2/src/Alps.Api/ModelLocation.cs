@@ -10,9 +10,9 @@ namespace Alps.Api
     /// kind of storage; <see cref="ModelLocation.Of"/> chooses it from a text, for example from a configuration file.
     /// </summary>
     /// <remarks>
-    /// The library brings files (<see cref="ModelLocation"/>). Other storages (a database, a web service) are added by
-    /// implementing this interface: reading and writing a whole model as bytes, with a revision that tells whether it
-    /// has changed.
+    /// The library brings files (<see cref="ModelLocation"/>) and models on a server (<see cref="HttpLocation"/>). Other
+    /// storages, such as a database, are added by implementing this interface: reading and writing a whole model as
+    /// bytes, with a revision that tells whether it has changed.
     /// </remarks>
     public interface IModelLocation
     {
@@ -66,24 +66,24 @@ namespace Alps.Api
         public string Revision { get; }
     }
 
-    /// <summary>The kinds of <see cref="IModelLocation"/> the library brings: files.</summary>
+    /// <summary>The <see cref="IModelLocation"/> a text names, and files; for models on a server see <see cref="HttpLocation"/>.</summary>
     public static class ModelLocation
     {
         /// <summary>
-        /// The location a text names: a file path or a <c>file:</c> URI. A relative path is resolved against the current
-        /// directory now, not when the file is read or written.
+        /// The location a text names: a file path, a <c>file:</c> URI, or the <c>http:</c> or <c>https:</c> address of a
+        /// model on a server (an <see cref="HttpLocation"/>; see there for servers that want a login). A relative path is
+        /// resolved against the current directory now, not when the file is read or written.
         /// </summary>
         /// <exception cref="ArgumentException">
-        /// The text starts with <c>http://</c> or <c>https://</c>, which are not supported yet, or is not a valid
-        /// <c>file:</c> URI.
+        /// An address or <c>file:</c> URI is not valid, or an address contains a user name or password.
         /// </exception>
         public static IModelLocation Of(string location)
         {
             if (location == null) throw new ArgumentNullException(nameof(location));
-            if (location.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                || location.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            if (location.StartsWith("http:", StringComparison.OrdinalIgnoreCase)
+                || location.StartsWith("https:", StringComparison.OrdinalIgnoreCase)) // also mistyped ones: they are no file names
             {
-                throw new ArgumentException("Models on a server are not supported yet: " + location, nameof(location));
+                return HttpLocation.At(location);
             }
             return File(location.StartsWith("file:", StringComparison.OrdinalIgnoreCase) ? PathOf(location) : location);
         }
