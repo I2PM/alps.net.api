@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using Alps.Api.Generated;
@@ -20,7 +21,7 @@ namespace Alps.Api.Internal
     }
 
     /// <summary>
-    /// Class and property hierarchies and inverses, closed transitively, for one set of hierarchy statements (port of
+    /// Class and property hierarchies and inverses, followed transitively, for one set of hierarchy statements (port of
     /// alps.java.api's PassInference through alps.typescript.api): as in RDFS without domain and range, plus the inverse
     /// of every owl:inverseOf pair.
     /// </summary>
@@ -34,38 +35,53 @@ namespace Alps.Api.Internal
 
         private static readonly HashSet<string> Empty = new HashSet<string>();
         private static Hierarchy? schemaHierarchy;
-        private readonly Dictionary<string, List<Entailment>> entailedCache = new Dictionary<string, List<Entailment>>(StringComparer.Ordinal);
+        /// <summary>The direct ones, as stated.</summary>
+        private readonly Dictionary<string, HashSet<string>> superClasses = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, HashSet<string>> superProperties = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        /// <summary>Filled when asked for; documents on several threads share the ontologies' hierarchy.</summary>
+        private readonly ConcurrentDictionary<string, HashSet<string>> superClassesCache = new ConcurrentDictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, List<Entailment>> entailedCache = new ConcurrentDictionary<string, List<Entailment>>(StringComparer.Ordinal);
 
         public Hierarchy(IEnumerable<(string S, string P, string O)> statements)
         {
-            var subClass = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-            var subProperty = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             var inverses = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             foreach (var (s, p, o) in statements)
             {
-                if (p == SubClass) AddTo(subClass, s, o);
-                else if (p == SubProperty) AddTo(subProperty, s, o);
+                if (p == SubClass) AddSet(superClasses, s, o);
+                else if (p == SubProperty) AddSet(superProperties, s, o);
                 else if (p == Inverse)
                 {
                     AddSet(inverses, s, o);
                     AddSet(inverses, o, s);
                 }
             }
-            SuperClasses = Closure(subClass);
-            SuperProperties = Closure(subProperty);
             Inverses = inverses;
         }
-
-        public Dictionary<string, HashSet<string>> SuperClasses { get; }
-
-        public Dictionary<string, HashSet<string>> SuperProperties { get; }
 
         public Dictionary<string, HashSet<string>> Inverses { get; }
 
         public bool IsSubClassOf(string sub, string sup) =>
-            sub == sup || (SuperClasses.TryGetValue(sub, out var set) && set.Contains(sup));
+            sub == sup || SuperClassesOf(sub).Contains(sup);
 
-        public IEnumerable<string> SuperClassesOf(string cls) => SuperClasses.TryGetValue(cls, out var set) ? set : Empty;
+        /// <summary>
+        /// All superclasses of a class, direct or not, without itself. Worked out when asked for: for every class in
+        /// advance, a long chain of classes would take quadratic memory.
+        /// </summary>
+        public HashSet<string> SuperClassesOf(string cls)
+        {
+            if (!superClasses.TryGetValue(cls, out var direct)) return Empty;
+            if (superClassesCache.TryGetValue(cls, out var result)) return result;
+            result = new HashSet<string>(StringComparer.Ordinal);
+            var todo = new Stack<string>(direct);
+            while (todo.Count > 0)
+            {
+                var next = todo.Pop();
+                if (next == cls || !result.Add(next) || !superClasses.TryGetValue(next, out var more)) continue;
+                foreach (var m in more) todo.Push(m);
+            }
+            superClassesCache[cls] = result;
+            return result;
+        }
 
         /// <summary>Everything <c>a prop b</c> makes true: (q, false) for <c>a q b</c>, (q, true) for <c>b q a</c>; includes prop itself.</summary>
         public List<Entailment> Entailed(string prop)
@@ -81,7 +97,7 @@ namespace Alps.Api.Internal
                 var key = next.Property + (next.Inverse ? "^" : "");
                 if (!seen.Add(key)) continue;
                 result.Add(next);
-                if (SuperProperties.TryGetValue(next.Property, out var sups))
+                if (superProperties.TryGetValue(next.Property, out var sups))
                 {
                     foreach (var sup in sups) todo.Push(new Entailment(sup, next.Inverse));
                 }
@@ -124,7 +140,7 @@ namespace Alps.Api.Internal
 
         /// <summary>
         /// Adds one statement and everything it entails to an inferred graph (also a read-only one). As the hierarchies
-        /// are closed in advance, what a statement entails does not depend on the other statements: materializing is
+        /// are fixed, what a statement entails does not depend on the other statements: materializing is
         /// this for every statement, and adding a statement to a document only needs this for it. Not for hierarchy
         /// statements (subClassOf, subPropertyOf, inverseOf), which change the hierarchy itself.
         /// </summary>
@@ -224,37 +240,10 @@ namespace Alps.Api.Internal
             return result;
         }
 
-        private static void AddTo(Dictionary<string, List<string>> map, string k, string v)
-        {
-            if (!map.TryGetValue(k, out var list)) map[k] = list = new List<string>();
-            if (!list.Contains(v)) list.Add(v);
-        }
-
         private static void AddSet(Dictionary<string, HashSet<string>> map, string k, string v)
         {
             if (!map.TryGetValue(k, out var set)) map[k] = set = new HashSet<string>(StringComparer.Ordinal);
             set.Add(v);
-        }
-
-        private static Dictionary<string, HashSet<string>> Closure(Dictionary<string, List<string>> direct)
-        {
-            var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-            foreach (var start in direct.Keys)
-            {
-                var seen = new HashSet<string>(StringComparer.Ordinal);
-                var todo = new Stack<string>(direct[start]);
-                while (todo.Count > 0)
-                {
-                    var next = todo.Pop();
-                    if (next == start || !seen.Add(next)) continue;
-                    if (direct.TryGetValue(next, out var more))
-                    {
-                        foreach (var m in more) todo.Push(m);
-                    }
-                }
-                result[start] = seen;
-            }
-            return result;
         }
     }
 }

@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <!-- net472 only so that .NET Framework does not get the package System.Net.Http (see below) -->
+    <TargetFrameworks>netstandard2.0;net472;net8.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <RootNamespace>Alps.Api</RootNamespace>
     <AssemblyName>Alps.Api</AssemblyName>
-    <Version>1.1.1</Version>
+    <Version>1.2.0</Version>
     <PackageId>alps.net.api</PackageId>
     <Authors>Matthes Elstermann</Authors>
     <Company>I2PM</Company>
@@ -24,6 +25,19 @@
   <ItemGroup>
     <PackageReference Include="dotNetRdf.Core" Version="3.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
+  </ItemGroup>
+  <!-- Not used by the library itself: dotNetRdf.Core 3.0.0 asks for versions with known vulnerabilities
+       (GHSA-pgww-w46g-26qg, GHSA-7jgj-8wvc-jh57); these are the first ones without. .NET Framework has its own
+       System.Net.Http, and dotNetRdf does not ask for the package there: its older assembly version would only
+       cause binding problems. -->
+  <ItemGroup>
+    <PackageReference Include="AngleSharp" Version="1.5.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' != 'net472'">
+    <PackageReference Include="System.Net.Http" Version="4.3.4" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <Reference Include="System.Net.Http" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />

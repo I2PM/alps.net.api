@@ -84,8 +84,23 @@ public class SisiTests
     [TestMethod]
     public void SimulatesALongBehaviorWithoutRunningOutOfStack()
     {
-        // a chain of 3000 states: the path tree is 3000 nodes deep, more than the default stack of 1 MB holds
-        const int n = 3000;
+        const int n = 500; // the longest path that is simulated
+        var s = SiSi.Run(Chain(n)).Subject("S")!;
+        Assert.IsTrue(s.Simulated);
+        Assert.AreEqual(n + 1, s.PathTreeSize); // with the terminal node
+        Assert.AreEqual(n, s.PathTreeDepth);
+        Assert.AreEqual(n * 60_000_000_000d, s.ActiveDuration.MeanNanos, 1000); // n minutes, up to rounding of the sum
+        Assert.AreEqual(1.0, s.SumOfEndStateChances);
+
+        var longer = SiSi.Run(Chain(n + 1));
+        Assert.IsFalse(longer.Subject("S")!.Simulated);
+        StringAssert.StartsWith(longer.Findings.Single(f => f.Severity == SisiSeverity.Error).Message,
+            "The behavior of S is not simulated: a path has more than 500 steps.");
+    }
+
+    /// <summary>A behavior of n states in a row, each taking a minute, with k transitions from each to the next.</summary>
+    private static ProcessModel Chain(int n, int k = 1)
+    {
         var ttl = new System.Text.StringBuilder(SisiTtl.Substring(0, SisiTtl.IndexOf("<http://example.org/m#B> a ", StringComparison.Ordinal)));
         ttl.Append("<http://example.org/m#B> a pass:SubjectBaseBehavior .\n");
         for (var i = 0; i < n; i++)
@@ -94,19 +109,102 @@ public class SisiTests
             ttl.Append($"<http://example.org/m#S{id}> a pass:DoState{(i == 0 ? ", pass:InitialStateOfBehavior" : "")}{(i == n - 1 ? ", pass:EndState" : "")} ;")
                 .Append($" pass:hasModelComponentID \"S{id}\" ; pass:belongsTo <http://example.org/m#B> ;")
                 .Append(" alps:hasSimpleSimDurationMeanValue \"PT1M\"^^xsd:dayTimeDuration .\n");
-            if (i > 0)
+            for (var j = 0; i > 0 && j < k; j++)
             {
-                ttl.Append($"<http://example.org/m#T{id}> a pass:DoTransition ; pass:belongsTo <http://example.org/m#B> ;")
+                ttl.Append($"<http://example.org/m#T{id}_{j.ToString(CultureInfo.InvariantCulture)}> a pass:DoTransition ; pass:belongsTo <http://example.org/m#B> ;")
                     .Append($" pass:hasSourceState <http://example.org/m#S{(i - 1).ToString(CultureInfo.InvariantCulture)}> ; pass:hasTargetState <http://example.org/m#S{id}> .\n");
             }
         }
-        var model = PassDocument.Parse(ttl.ToString(), new ParseOptions { Format = RdfFormat.Turtle }).ProcessModels[0];
-        var s = SiSi.Run(model).Subject("S")!;
-        Assert.IsTrue(s.Simulated);
-        Assert.AreEqual(n + 1, s.PathTreeSize); // with the terminal node
-        Assert.AreEqual(n, s.PathTreeDepth);
-        Assert.AreEqual(n * 60_000_000_000d, s.ActiveDuration.MeanNanos, 1000); // n minutes, up to rounding of the sum
-        Assert.AreEqual(1.0, s.SumOfEndStateChances);
+        return PassDocument.Parse(ttl.ToString(), new ParseOptions { Format = RdfFormat.Turtle }).ProcessModels[0];
+    }
+
+    [TestMethod]
+    public void TooManyPathsAreReportedInsteadOfUsingUpTheMemory()
+    {
+        var result = SiSi.Run(Chain(41, 2));
+        Assert.IsFalse(result.Subject("S")!.Simulated);
+        Assert.IsTrue(result.Findings.Any(f => f.Severity == SisiSeverity.Error && f.Message.StartsWith(
+            "The behavior of S is not simulated: the paths of the model have more than", StringComparison.Ordinal)), result.Report());
+        Assert.IsFalse(result.Findings.Any(f => f.Message.Contains("not in a valid path")), result.Report());
+    }
+
+    [TestMethod]
+    public void TheLimitOfPathStepsCanBeChanged()
+    {
+        var model = Chain(3);
+        Assert.IsFalse(SiSi.Run(model, SiSiSettings.Defaults().WithMaxPathSteps(2)).Subject("S")!.Simulated);
+        Assert.IsTrue(SiSi.Run(model, SiSiSettings.Defaults().WithMaxPathSteps(3)).Subject("S")!.Simulated);
+        Assert.AreEqual(SiSiSettings.DefaultMaxPathSteps, SiSiSettings.ModelCheck().WithMaxRecursionDepth(1).MaxPathSteps);
+    }
+
+    [TestMethod]
+    public void SubjectsThatReferToEachOtherInACircleDoNotRunOutOfStack()
+    {
+        // two subjects that extend each other, asked for an answer neither gives; and two whose first messages go to
+        // each other, with times beyond the range of a double
+        foreach (var extends in new[] { true, false })
+        {
+            var doc = PassDocument.Create("http://example.org/circle");
+            var model = doc.CreateProcessModel("M");
+            var a = model.CreateSubject("A");
+            var b = model.CreateSubject("B");
+            var c = model.CreateSubject("C");
+            var message = model.CreateMessageSpecification("Message");
+            if (extends)
+            {
+                a.ExtendedSubject = b;
+                b.ExtendedSubject = a;
+            }
+            foreach (var (subject, partner) in new[] { (a, b), (b, a), (c, a) })
+            {
+                var behavior = subject.CreateBaseBehavior("Behavior" + subject.Id);
+                State NewState(string id, StateKind kind)
+                {
+                    var state = behavior.CreateState(id + subject.Id, kind);
+                    state.SetValue(Alps + "hasSimpleSimDurationMeanValue", "P" + new string('9', 400) + "D");
+                    return state;
+                }
+                var send = NewState("Send", StateKind.Send);
+                var receive = NewState("Receive", StateKind.Receive);
+                var end = NewState("End", StateKind.Do);
+                send.IsInitialState = true;
+                end.IsEndState = true;
+                behavior.CreateTransition("Sent" + subject.Id, send, receive).SetMessage(partner, message);
+                behavior.CreateTransition("Received" + subject.Id, receive, end).SetMessage(partner, message);
+            }
+            Assert.AreEqual(3, SiSi.Run(model).Subjects.Count);
+        }
+    }
+
+    [TestMethod]
+    public void DeeplyNestedResponseDefinitionsDoNotRunOutOfStack()
+    {
+        const int n = 200_000;
+        var nested = string.Concat(Enumerable.Repeat("<a>", n)) + "x" + string.Concat(Enumerable.Repeat("</a>", n));
+        Assert.AreEqual("x", MiniXml.Parse(nested).Text());
+        Assert.ThrowsException<FormatException>(() => MiniXml.Parse(nested + "</a>"));
+    }
+
+    [TestMethod]
+    public void LongTextsAreNotReadAsNumbersInQuadraticTime()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var digits = new string('9', 1_000_000);
+        Assert.IsNull(JavaMath.ParseDouble(digits + "x"));
+        Assert.IsNull(DayTimeDuration.Parse($"PT{digits}S"));
+        Assert.AreEqual("PT5S", DayTimeDuration.Parse($"PT{new string('0', 1_000_000)}5S")!.ToString());
+        foreach (var (type, value, valid) in new[]
+                 {
+                     ("integer", "-" + digits, true), ("int", digits, false), ("nonNegativeInteger", digits, true),
+                     ("nonNegativeInteger", "-" + digits, false), ("negativeInteger", "-" + digits, true), ("positiveInteger", "-0", false),
+                     ("nonNegativeInteger", "-0", true), ("unsignedLong", "+0018446744073709551615", true),
+                     ("unsignedLong", "18446744073709551616", false), ("long", "-9223372036854775808", true), ("duration", $"P{digits}D", false),
+                     ("duration", "P0002147483647D", true), ("duration", "P2147483648D", false),
+                 })
+        {
+            Assert.AreEqual(valid, Internal.LiteralCheck.IsValid(RdfTerm.Literal(value, "http://www.w3.org/2001/XMLSchema#" + type)), type + " " + value.Length);
+        }
+        Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(10), watch.Elapsed.ToString());
     }
 
     [TestMethod]

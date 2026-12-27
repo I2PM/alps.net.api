@@ -149,13 +149,39 @@ namespace Alps.Api.Internal
             var names = new Dictionary<RdfTerm, string>();
             if (blank.Count == 0) return names;
 
-            var content = new Dictionary<RdfTerm, string>();
-            foreach (var b in blank) Content(b, outgoing, content, new HashSet<RdfTerm>());
+            // First the blank nodes that hang on nothing or on an IRI, then, level by level, those below them. As each is
+            // the object of at most one statement, this finds every blank node once, except those on a cycle.
+            var levels = new List<List<RdfTerm>>();
+            var reached = 0;
+            var next = blank.Where(b => !incoming.TryGetValue(b, out var i) || !i.Subject.IsBlankNode).ToList();
+            while (next.Count > 0)
+            {
+                var level = next;
+                levels.Add(level);
+                reached += level.Count;
+                next = new List<RdfTerm>();
+                foreach (var b in level)
+                {
+                    if (!outgoing.TryGetValue(b, out var list)) continue;
+                    foreach (var s in list)
+                    {
+                        if (s.Object.IsBlankNode) next.Add(s.Object);
+                    }
+                }
+            }
+            if (reached != blank.Count)
+            {
+                throw new InvalidOperationException("Cannot write canonical Turtle: blank nodes that can reach themselves");
+            }
 
-            // First the blank nodes that hang on nothing or on an IRI, then, level by level, those below named ones.
-            var level = blank.Where(b => !incoming.TryGetValue(b, out var i) || !i.Subject.IsBlankNode).ToList();
-            if (level.Count == 0) throw Cycle();
-            while (level.Count > 0)
+            // from the innermost level outwards, without recursion: nesting may be deeper than the stack
+            var content = new Dictionary<RdfTerm, string>();
+            for (var i = levels.Count - 1; i >= 0; i--)
+            {
+                foreach (var b in levels[i]) content[b] = Content(b, outgoing, content);
+            }
+
+            foreach (var level in levels)
             {
                 var byKey = new Dictionary<string, List<RdfTerm>>(StringComparer.Ordinal);
                 foreach (var b in level)
@@ -173,44 +199,25 @@ namespace Alps.Api.Internal
                         names[entry.Value[n]] = "b" + entry.Key.Substring(0, 16) + (n == 0 ? "" : "_" + (n + 1).ToString(CultureInfo.InvariantCulture));
                     }
                 }
-                var next = new List<RdfTerm>();
-                foreach (var b in level)
-                {
-                    if (!outgoing.TryGetValue(b, out var list)) continue;
-                    foreach (var s in list)
-                    {
-                        if (s.Object.IsBlankNode) next.Add(s.Object);
-                    }
-                }
-                level = next;
             }
-            if (names.Count != blank.Count) throw Cycle();
             return names;
         }
 
-        private static InvalidOperationException Cycle() =>
-            new InvalidOperationException("Cannot write canonical Turtle: blank nodes that can reach themselves");
-
-        private static string Content(RdfTerm b, Dictionary<RdfTerm, List<RdfTriple>> outgoing,
-            Dictionary<RdfTerm, string> content, HashSet<RdfTerm> path)
+        /// <summary>The content hash of a blank node, once those of the blank nodes below it are known.</summary>
+        private static string Content(RdfTerm b, Dictionary<RdfTerm, List<RdfTriple>> outgoing, Dictionary<RdfTerm, string> content)
         {
-            if (content.TryGetValue(b, out var known)) return known;
-            if (!path.Add(b)) throw Cycle();
             var lines = new List<string>();
             if (outgoing.TryGetValue(b, out var list))
             {
                 foreach (var s in list)
                 {
                     var o = s.Object;
-                    var obj = o.IsBlankNode ? "_:" + Content(o, outgoing, content, path) : Term(o, null);
+                    var obj = o.IsBlankNode ? "_:" + content[o] : Term(o, null);
                     lines.Add(Iri(s.Predicate.Value) + " " + obj + "\n");
                 }
             }
-            path.Remove(b);
             lines.Sort(string.CompareOrdinal);
-            var result = Sha256(string.Concat(lines));
-            content[b] = result;
-            return result;
+            return Sha256(string.Concat(lines));
         }
 
         // ---------------------------------------------------------------- terms

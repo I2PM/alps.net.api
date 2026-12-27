@@ -33,15 +33,10 @@ namespace Alps.Api.Internal
         private const string RdfNs = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
         private const string W = "A-Za-z0-9_"; // JavaScript's \w
 
-        private static readonly Regex Entity = new Regex($"<!ENTITY\\s+[{W}.-]+\\s+([\"'])(.*?)\\1\\s*>", RegexOptions.Singleline);
+        private static readonly Regex Entity = new Regex("<!ENTITY\\s+[^\\s\"'<>&;%]+\\s+(?:\"([^\"]*)\"|'([^']*)')\\s*>");
         private static readonly Regex XmlEncoding = new Regex($"^<\\?xml[^>]*encoding\\s*=\\s*[\"']([{W}.:-]+)[\"']");
-        private static readonly Regex Reference = new Regex($"^#?[{W}.:-]+\\z");
         private static readonly Regex RdfPrefix = new Regex(
             $"xmlns:([{W}.-]+)\\s*=\\s*([\"'])(?:{Regex.Escape(RdfNs)}|&rdf;)\\2");
-        private static readonly Regex Doctype = new Regex("<!DOCTYPE[^\\[>]*\\[(.*?)\\]\\s*>", RegexOptions.Singleline);
-        private static readonly Regex EntityDefinition = new Regex($"<!ENTITY\\s+([{W}.-]+)\\s+([\"'])(.*?)\\2\\s*>", RegexOptions.Singleline);
-        private static readonly Regex EntityReference = new Regex($"&([{W}.-]+);");
-        private static readonly Regex PercentReference = new Regex("&#37;|&#x25;", RegexOptions.IgnoreCase);
 
         /// <summary>Characters that are never allowed in an IRI (except brackets in an IPv6 host).</summary>
         private const string Forbidden = " \t\r\n[]{}|\\^`\"<>";
@@ -135,8 +130,11 @@ namespace Alps.Api.Internal
                 var c = iri[i];
                 if (c == '&')
                 {
-                    var semi = iri.IndexOf(';', i);
-                    if (semi > i && Reference.IsMatch(iri.Substring(i + 1, semi - i - 1)))
+                    var semi = i + 1;
+                    if (semi < iri.Length && iri[semi] == '#') semi++;
+                    var name = semi;
+                    while (semi < iri.Length && IsReferenceCharacter(iri[semi])) semi++;
+                    if (semi > name && semi < iri.Length && iri[semi] == ';')
                     {
                         out_.Append(iri, i, semi + 1 - i); // &entity; or &#123;
                         i = semi;
@@ -180,19 +178,18 @@ namespace Alps.Api.Internal
                 var g = m.Groups[3];
                 spans.Add((g.Index, g.Index + g.Length, false));
             }
-            foreach (Match m in Entity.Matches(text))
+            if (DocumentLimits.Doctype(text) is { } dtd)
             {
-                var g = m.Groups[2];
-                spans.Add((g.Index, g.Index + g.Length, true));
+                for (var m = Entity.Match(text, dtd.Start, dtd.End - dtd.Start); m.Success; m = m.NextMatch())
+                {
+                    var g = m.Groups[1].Success ? m.Groups[1] : m.Groups[2];
+                    spans.Add((g.Index, g.Index + g.Length, true));
+                }
             }
             // a stable sort by start, as JavaScript's Array.sort
             spans = spans.Select((s, i) => (s, i)).OrderBy(x => x.s.Start).ThenBy(x => x.i).Select(x => x.s).ToList();
 
-            var lineStarts = new List<int> { 0 };
-            for (var i = 0; i < text.Length; i++)
-            {
-                if (text[i] == '\n') lineStarts.Add(i + 1);
-            }
+            var lines = new LineIndex(text);
             var found = new Dictionary<string, (int Line, string Repaired, int Count)>(StringComparer.Ordinal);
             var order = new List<string>();
             var out_ = new StringBuilder(text.Length + 64);
@@ -207,7 +204,7 @@ namespace Alps.Api.Internal
                 {
                     if (!found.TryGetValue(value, out var entry))
                     {
-                        entry = (LineOf(lineStarts, start), fixedValue, 0);
+                        entry = (lines.LineOf(start), fixedValue, 0);
                         order.Add(value);
                     }
                     found[value] = (entry.Line, entry.Repaired, entry.Count + 1);
@@ -225,31 +222,6 @@ namespace Alps.Api.Internal
             var kind = repair ? LoadIssueKind.IriRepaired : LoadIssueKind.IriInvalid;
             var issues = order.Select(o => new LoadIssue(kind, found[o].Line, o, found[o].Repaired, found[o].Count)).ToList();
             return new ScanResult(repair ? out_.ToString() : text, issues);
-        }
-
-        /// <summary>
-        /// Replaces references to the document's own internal entities (<c>&amp;sid;</c> after
-        /// <c>&lt;!ENTITY sid "..."&gt;</c>) by their values, so that parsing does not depend on how an XML parser
-        /// handles a DTD (the character reference <c>&amp;#37;</c> the IRI repair writes into entity values, for
-        /// example). Predefined entities and character references outside entity values are left to the parser. The
-        /// DTD becomes as many line breaks as it had, so line numbers stay the same.
-        /// </summary>
-        public static string ExpandInternalEntities(string text)
-        {
-            var doctype = Doctype.Match(text);
-            if (!doctype.Success) return text;
-            var entities = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (Match m in EntityDefinition.Matches(doctype.Groups[1].Value))
-            {
-                if (!entities.ContainsKey(m.Groups[1].Value)) entities[m.Groups[1].Value] = PercentReference.Replace(m.Groups[3].Value, "%");
-            }
-            if (entities.Count == 0) return text;
-            string Expand(string s, int depth) => depth > 8 ? s : EntityReference.Replace(s,
-                m => entities.TryGetValue(m.Groups[1].Value, out var v) ? Expand(v, depth + 1) : m.Value);
-            var end = doctype.Index + doctype.Length;
-            var lineBreaks = new string('\n', doctype.Value.Count(c => c == '\n'));
-            return text.Substring(0, doctype.Index) + lineBreaks + EntityReference.Replace(text.Substring(end),
-                m => entities.TryGetValue(m.Groups[1].Value, out var v) ? Expand(v, 0) : m.Value);
         }
 
         private static readonly HashSet<string> IriKeywords = new HashSet<string>(StringComparer.Ordinal) { "@id", "@type", "@base", "@vocab" };
@@ -283,10 +255,11 @@ namespace Alps.Api.Internal
             var order = new List<string>();
             var repaired = Walk(root, false, counts, order);
             var kind = repair ? LoadIssueKind.IriRepaired : LoadIssueKind.IriInvalid;
+            var lines = new LineIndex(text);
             var issues = order.Select(original =>
             {
                 var at = text.IndexOf(JsonText.Quote(original), StringComparison.Ordinal);
-                var line = at < 0 ? 0 : text.Substring(0, at).Count(c => c == '\n') + 1;
+                var line = at < 0 ? 0 : lines.LineOf(at);
                 return new LoadIssue(kind, line, original, Encode(original), counts[original]);
             }).ToList();
             return new ScanResult(repair && issues.Count > 0 ? repaired.ToString(Formatting.None) : text, issues);
@@ -357,17 +330,9 @@ namespace Alps.Api.Internal
             return (0, 0);
         }
 
-        private static int LineOf(List<int> lineStarts, int offset)
-        {
-            int lo = 0, hi = lineStarts.Count;
-            while (lo < hi)
-            {
-                var mid = (lo + hi) >> 1;
-                if (lineStarts[mid] <= offset) lo = mid + 1;
-                else hi = mid;
-            }
-            return lo; // 1-based
-        }
+        /// <summary>The ASCII characters of an entity's name or a character reference's number.</summary>
+        private static bool IsReferenceCharacter(char c) =>
+            (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '.' || c == ':' || c == '-';
 
         private static bool IsHex(char c) => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
     }

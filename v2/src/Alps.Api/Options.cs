@@ -17,6 +17,13 @@ namespace Alps.Api
         /// goes to <see cref="ValidationOptions.OnReport"/>.
         /// </summary>
         public ValidationOptions? Validation { get; set; }
+
+        /// <summary>
+        /// Whether to load contexts that a JSON-LD document only refers to (<c>"@context": "https://..."</c>); default
+        /// false. Without this, such a document is refused, because loading it would make this computer contact any
+        /// address the document names. Only for documents from people you trust.
+        /// </summary>
+        public bool AllowRemoteContexts { get; set; }
     }
 
     /// <summary>Options for parsing a document from text or bytes.</summary>

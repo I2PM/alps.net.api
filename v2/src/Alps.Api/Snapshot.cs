@@ -112,10 +112,16 @@ namespace Alps.Api
 
         private static BigInteger FloorMod(BigInteger a, BigInteger b) => a - FloorDiv(a, b) * b;
 
-        private static BigInteger Big(Group g) => g.Success
-            ? BigInteger.Parse(g.Value.StartsWith("+", StringComparison.Ordinal) ? g.Value.Substring(1) : g.Value,
-                NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture)
-            : BigInteger.Zero;
+        private static BigInteger Big(Group g)
+        {
+            if (!g.Success) return BigInteger.Zero;
+            var digits = g.Value.TrimStart('+', '-').TrimStart('0');
+            if (digits.Length == 0) return BigInteger.Zero;
+            // a long has at most 19 digits (reading very many takes quadratic time)
+            if (digits.Length > 19) throw new OverflowException("beyond a Java long");
+            var n = BigInteger.Parse(digits, NumberStyles.None, CultureInfo.InvariantCulture);
+            return g.Value[0] == '-' ? -n : n;
+        }
 
         /// <summary>The duration as Java's <c>Duration.toString</c> writes it: PT26H30M, PT1.5S, PT0S.</summary>
         public override string ToString()

@@ -33,7 +33,6 @@ namespace Alps.Api.Internal
             [Xsd + "dayTimeDuration"] = new Regex("^" + Ws + "-?P(?=[0-9]|T[0-9])(?:(?<n>[0-9]+)D)?(?:T(?=[0-9])(?:(?<n>[0-9]+)H)?(?:(?<n>[0-9]+)M)?" + Seconds + ")?" + Ws + "\\z"),
             [Xsd + "yearMonthDuration"] = new Regex("^" + Ws + "-?P(?=[0-9])(?:(?<n>[0-9]+)Y)?(?:(?<n>[0-9]+)M)?" + Ws + "\\z"),
         };
-        private static readonly BigInteger IntMax = int.MaxValue;
 
         private static readonly Dictionary<string, Regex> Patterns = new Dictionary<string, Regex>(StringComparer.Ordinal)
         {
@@ -46,6 +45,9 @@ namespace Alps.Api.Internal
             [Xsd + "time"] = new Regex($"^{Time}{Timezone}\\z"),
             [Xsd + "gYear"] = new Regex($"^-?([1-9][0-9]{{3,}}|0[0-9]{{3}}){Timezone}\\z"),
         };
+
+        /// <summary>No bound of a datatype has more digits.</summary>
+        private const int MaxDigits = 20;
 
         /// <summary>Integer types with their inclusive bounds (null: unbounded).</summary>
         private static readonly Dictionary<string, (BigInteger? Min, BigInteger? Max)> IntegerTypes =
@@ -75,14 +77,19 @@ namespace Alps.Api.Internal
             if (IntegerTypes.TryGetValue(datatype, out var bounds))
             {
                 if (!Integer.IsMatch(value)) return false;
-                var n = BigInteger.Parse(value.TrimStart('+'), System.Globalization.CultureInfo.InvariantCulture);
+                // with more digits than any bound has, the sign decides (reading them all takes quadratic time)
+                var digits = value.TrimStart('+', '-').TrimStart('0');
+                if (digits.Length > MaxDigits) return (value[0] == '-' ? bounds.Min : bounds.Max) == null;
+                var n = digits.Length == 0 ? 0 : BigInteger.Parse(digits, System.Globalization.CultureInfo.InvariantCulture);
+                if (value[0] == '-') n = -n;
                 return (bounds.Min == null || n >= bounds.Min) && (bounds.Max == null || n <= bounds.Max);
             }
             if (Durations.TryGetValue(datatype, out var duration))
             {
                 var m = duration.Match(value);
-                return m.Success && m.Groups["n"].Captures.Cast<Capture>()
-                    .All(c => BigInteger.Parse(c.Value, System.Globalization.CultureInfo.InvariantCulture) <= IntMax);
+                return m.Success && m.Groups["n"].Captures.Cast<Capture>().Select(c => c.Value.TrimStart('0'))
+                    .All(n => n.Length == 0 || (n.Length <= MaxDigits
+                        && BigInteger.Parse(n, System.Globalization.CultureInfo.InvariantCulture) <= int.MaxValue));
             }
             return !Patterns.TryGetValue(datatype, out var pattern) || pattern.IsMatch(value);
         }
@@ -113,8 +120,9 @@ namespace Alps.Api.Internal
                 }
                 entry.Count++;
             }
+            var lines = order.Count > 0 && !string.IsNullOrEmpty(sourceText) ? new LineIndex(sourceText!) : null;
             var issues = order.Select(k => found[k]).Select(f => new LoadIssue(LoadIssueKind.LiteralInvalid,
-                literalLines != null && literalLines.TryGetValue(f.Value, out var line) ? line : LineOf(sourceText, f.Value),
+                literalLines != null && literalLines.TryGetValue(f.Value, out var line) ? line : lines?.LineOf(f.Value) ?? 0,
                 f.Value, "", f.Count, $"for {ShortName(f.Datatype)} in {f.Property} of {f.Element}")).ToList();
             return issues.Select((issue, i) => (issue, i))
                 .OrderBy(x => x.issue.Line == 0 ? 1_000_000_000 : x.issue.Line)
@@ -144,18 +152,5 @@ namespace Alps.Api.Internal
             datatype.StartsWith(Xsd, StringComparison.Ordinal) ? "xsd:" + datatype.Substring(Xsd.Length) : $"<{datatype}>";
 
         private static string LocalName(string iri) => Text.JenaLocalName(iri);
-
-        private static int LineOf(string? text, string value)
-        {
-            if (string.IsNullOrEmpty(text) || value.Length == 0) return 0;
-            var at = text!.IndexOf(value, StringComparison.Ordinal);
-            if (at < 0) return 0;
-            var line = 1;
-            for (var i = 0; i < at; i++)
-            {
-                if (text[i] == '\n') line++;
-            }
-            return line;
-        }
     }
 }

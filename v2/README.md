@@ -4,16 +4,22 @@ A C# library to load, inspect, edit, validate, simulate and save **subject-orien
 standard: the [Standard PASS ontology](https://github.com/I2PM/Standard-PASS-Ontology), extended by the
 [Abstract Layered PASS ontology (ALPS_ONT)](https://github.com/MatthesElstermann/ALPS_ONT). It is the .NET
 counterpart of [alps.java.api](https://github.com/I2PM/alps.java.api),
-[alps.python.api](https://github.com/I2PM/alps.python.api) and
-[alps.typescript.api](https://github.com/I2PM/alps.typescript.api), built on
-[dotNetRDF](https://dotnetrdf.org/).
+[alps.python.api](https://github.com/I2PM/alps.python.api),
+[alps.typescript.api](https://github.com/I2PM/alps.typescript.api) and
+[alps.rust.api](https://github.com/I2PM/alps.rust.api), built on [dotNetRDF](https://dotnetrdf.org/).
 
-> **Version 1.1.1**, named after Standard PASS 1.1.0, which it implements together with ALPS 0.9.0, and released
-> together with alps.java.api 1.1.1, whose results it gives on the shared conformance suite. See
-> [CHANGELOG.md](CHANGELOG.md).
+> **Version 1.2.0**. It implements Standard PASS 1.1.0 and ALPS 0.9.0, and is released together with alps.java.api
+> 1.2.0, whose results it gives on the shared conformance suite. See
+> [CHANGELOG.md](https://github.com/I2PM/alps.net.api/blob/main/v2/CHANGELOG.md).
 
-**New to the library?** [Getting started](https://github.com/I2PM/alps.net.api/blob/main/v2/docs/GETTING_STARTED.md) builds, saves, loads, checks and walks through a
-small process model in about 15 minutes.
+**New to the library?** Three short tutorials:
+
+1. [Getting started](https://github.com/I2PM/alps.net.api/blob/main/v2/docs/GETTING_STARTED.md): build, save, open,
+   check and walk through a small model (15 minutes)
+2. [Working together](https://github.com/I2PM/alps.net.api/blob/main/v2/docs/WORKING_TOGETHER.md): several people
+   on one model, with files, git or a server (10 minutes)
+3. [Checking and simulating](https://github.com/I2PM/alps.net.api/blob/main/v2/docs/CHECK_AND_SIMULATE.md): find
+   the mistakes in a model from another tool, and how long the process takes (10 minutes)
 
 ### Relation to alps.net.api 0.9.x
 
@@ -25,29 +31,31 @@ models it reads and writes are the same OWL files. 0.9.x stays available on NuGe
 
 ## Installing
 
-The package `alps.net.api.1.1.1.nupkg` is attached to the
-[GitHub release v1.1.1](https://github.com/I2PM/alps.net.api/releases/tag/v1.1.1). Put it in a folder and use that
-folder as a package source (its dependencies still come from nuget.org):
+The package `alps.net.api.1.2.0.nupkg` is attached to the
+[GitHub release v1.2.0](https://github.com/I2PM/alps.net.api/releases/tag/v1.2.0). Put it in a folder and use that
+folder as a package source (its dependencies still come from nuget.org). Give the full path: NuGet does not look for
+a relative path where you typed it.
 
 ```sh
-dotnet nuget add source path/to/folder --name alps-local
-dotnet add package alps.net.api --version 1.1.1
+dotnet nuget add source C:/full/path/to/folder --name alps-local     # once per computer
+dotnet add package alps.net.api --version 1.2.0                      # in the folder of your project
 ```
 
-(Once the package is on nuget.org, `dotnet add package alps.net.api --version 1.1.1` is enough.)
+(Once the package is on nuget.org, `dotnet add package alps.net.api --version 1.2.0` is enough.)
 
-The package targets **netstandard2.0** (usable from .NET Framework 4.8, for example in Visio add-ins, and is tested
-there) and **net8.0**. It depends on dotNetRDF.Core 3.0.0 and Microsoft.Extensions.Logging.Abstractions.
+The package targets **net8.0**, **net472** (.NET Framework 4.7.2 and later, for example in Visio add-ins; tested on
+4.8) and **netstandard2.0**. It depends on dotNetRDF.Core 3.0.0 and Microsoft.Extensions.Logging.Abstractions, and
+names newer versions of two packages of dotNetRDF, AngleSharp and System.Net.Http, whose old ones have known
+vulnerabilities.
 
 ## Quick start
 
-A longer introduction, step by step, is [Getting started](https://github.com/I2PM/alps.net.api/blob/main/v2/docs/GETTING_STARTED.md).
+Open a model, look around, change something and save it back to where it came from:
 
 ```csharp
 using Alps.Api;
-using Alps.Api.Sisi;
 
-var doc = PassDocument.Load("order-process.owl");          // RDF/XML, JSON-LD, Turtle, N-Triples
+var doc = PassDocument.Open("order-process.owl");          // RDF/XML, JSON-LD, Turtle, N-Triples
 
 foreach (var model in doc.ProcessModels)
 {
@@ -64,16 +72,24 @@ foreach (var model in doc.ProcessModels)
     }
 }
 
+doc.ProcessModels[0].SetLabel("Order process", "en");
+doc.Save();                                                 // never overwrites changes others made meanwhile
+```
+
+`PassDocument.Create` starts a new model, as the tutorial [Getting started](https://github.com/I2PM/alps.net.api/blob/main/v2/docs/GETTING_STARTED.md)
+shows. More of what a document can do (with `using Alps.Api.Sisi;` for the simulation):
+
+```csharp
 // editing: elements are created by what contains them
 var layer = doc.ProcessModels[0].CreateLayer("Extra");
 var clerk = layer.CreateSubject("Clerk");
 var sbd = clerk.CreateBaseBehavior("SBD_Clerk");
 var work = sbd.CreateState("Work", StateKind.Do);           // the first state becomes the initial state
 work.IsEndState = true;
-work.SetValue("http://www.imi.kit.edu/abstract-pass-ont#hasSimpleSimDurationMeanValue", "PT10M",
+work.SetValue(AlpsTerms.hasSimpleSimDurationMeanValue, "PT10M",
     "http://www.w3.org/2001/XMLSchema#dayTimeDuration");
 
-// validation: the same checks, rules and messages as in Java, Python and TypeScript
+// validation: the same checks, rules and messages as in the other PASS libraries
 var report = doc.Validate();
 foreach (var issue in report.Issues) Console.WriteLine($"{issue.Severity} {issue.Rule} {issue.Message}");
 doc.ValidationOptions = ValidationOptions.Defaults().WithRejectSaveWithErrors(true).Without(Check.Interaction);
@@ -95,7 +111,7 @@ var check = ModelCheck.Run(doc.ProcessModels[0], ModelCheckOptions.Defaults().Wi
 Console.WriteLine(check);                                   // text for people
 Console.WriteLine(check.ToJson());                          // the same for programs and agents
 
-doc.Save("out.owl");                                        // links in both directions; Links.AsStated for exactly the statements
+doc.Save("copy.owl");                                       // a copy; links in both directions (Links.AsStated: exactly the statements)
 ```
 
 Names follow C# conventions (`subject.BaseBehavior`, `state.OutgoingTransitions`, `state.IsEndState = true`,
@@ -108,6 +124,8 @@ SiSi's `Severity` (`Note`, `Warning`, `Error`) is a different type than the vali
 
 ## Features
 
+- Safe with models from other people: files made to use up memory or to contact other computers are refused, see
+  [SECURITY.md](https://github.com/I2PM/alps.net.api/blob/main/SECURITY.md).
 - Load RDF/XML, JSON-LD, Turtle and N-Triples; RDF/XML and JSON-LD are told apart by content. Save in any of them,
   or in the canonical Turtle form shared by all PASS libraries, with a content hash (see below);
   as in Java, RDF/XML is refused (with an error, nothing written) for a property IRI that does not end in an XML name
@@ -127,7 +145,7 @@ SiSi's `Severity` (`Note`, `Warning`, `Error`) is a different type than the vali
 - Snapshots (`model.Snapshot()`): immutable copies of a model whose objects point to each other directly, without
   RDF or lookups, with matching sends and receives, and timeouts as durations read like Java's `Duration`. Safe to
   read from several threads.
-- SiSi (`SiSi.Run(model or snapshot, settings)`, experimental like its Java, Python and TypeScript ports): the
+- SiSi (`SiSi.Run(model or snapshot, settings)`, experimental, as in the other PASS libraries): the
   time/chance simulation of the ALPS Visio add-in: per subject the time of one run (with waiting for messages),
   waiting, billed and value stream (VSM) times, costs, element category times and the chances to end in each end
   state; reports as text, CSV and HTML (`Reports`). Java's number formatting and arithmetic are reproduced, so the
@@ -143,7 +161,8 @@ SiSi's `Severity` (`Note`, `Warning`, `Error`) is a different type than the vali
 - Logging through Microsoft.Extensions.Logging: set `AlpsLogging.LoggerFactory` once at start-up. Loading with
   issues gives a warning; validation, its reuse, SiSi's subjects, findings and iterations are logged at Debug; a
   summary of every SiSi run and the model check's validation step at Information. Nothing is logged by default.
-- `StandardPass` and `Alps`: the IRIs of all ontology terms, named as in the other libraries.
+- `StandardPass` and `AlpsTerms`: the IRIs of all ontology terms, named as in the other libraries. (`AlpsTerms` is also
+  called `Alps`, but outside the namespace `Alps.Api` that name means the namespace.)
 - What the library needs from the ontologies is generated into the code (`tools/generate.mjs`), so nothing is
   parsed at startup.
 
@@ -269,7 +288,7 @@ models in canonical Turtle (`.ttl`) and tell git about the driver, for example w
 
 # once per clone (or in ~/.gitconfig)
 git config merge.pass.name "PASS model merge"
-git config merge.pass.driver "java -jar /path/to/alps-java-api-1.1.1-all.jar merge %O %A %B --path %P"
+git config merge.pass.driver "java -jar /path/to/alps-java-api-1.2.0-all.jar merge %O %A %B --path %P"
 ```
 
 With conflicts, git marks the file as conflicted; the file holds the merged model with both values and lists the
@@ -282,13 +301,13 @@ library.
 
 `tests/Alps.Api.Tests/ConformanceTests.cs` checks the library against the shared conformance suite,
 [alps.conformance](https://github.com/I2PM/alps.conformance) (found next to this repository or through
-`ALPS_CONFORMANCE`): for each of its 44 models how it reads, its load issues, its validation findings, its snapshot,
+`ALPS_CONFORMANCE`): for each of its 81 models how it reads, its load issues, its validation findings, its snapshot,
 its SiSi reports (`subjects.csv`, `end-states.csv`, `findings.csv`) and its model check (`model-check.json`, and
 `model-check-validated.json` with a reused validation), its canonical Turtle form and content hash, the
 statements and the canonical form every editing scenario saves, and the result and conflicts of every merge case. Every file of
 the reference must be produced and equal byte for byte. `RealModelsTests.cs` does the same for folders of real models
-(see the comment in the file); on 2026-12-16 all 30 real models read, validate, snapshot, simulate and check the same
-as in Java 1.1.1. The suite runs in CI (`.github/workflows/net-v2.yml`) on .NET 8 and .NET Framework 4.8.
+(see the comment in the file); on 2026-12-24 all 30 real models read, validate, snapshot, simulate and check the same
+as in Java 1.2.0. The suite runs in CI (`.github/workflows/net-v2.yml`) on .NET 8 and .NET Framework 4.8.
 
 Known differences (none of them occurs in the suite or the real models):
 
@@ -304,11 +323,12 @@ Known differences (none of them occurs in the suite or the real models):
   lowercased, ...); the library maps them back to the IRIs as written, resolved as in Jena. Only if one document
   writes two IRIs that differ just in such a normalization (`http://X.org/a` and `http://x.org/a`, or `#%C3%9C` and
   `#Ü`) can they be read in dotNetRDF's form, where Jena keeps them apart.
+- In RDF/XML, dotNetRDF reads a value of nothing but white space as empty (except from a CDATA section); Jena keeps it.
 
 ## Development
 
 ```sh
-dotnet build                     # netstandard2.0 and net8.0, no warnings
+dotnet build                     # netstandard2.0, net472 and net8.0, no warnings
 dotnet test                      # unit tests and the conformance suite, on .NET 8 and (on Windows) .NET Framework 4.8
 dotnet test -f net48 -- RunConfiguration.TargetPlatform=x86   # .NET Framework in a 32-bit process, as in 32-bit Office
 ALPS_COMPARE="<models>=<expected>;..." dotnet test --filter RealModels   # real models, see RealModelsTests.cs
@@ -319,21 +339,22 @@ dotnet pack -c Release src/Alps.Api   # the NuGet package
 ```
 
 Requires the .NET 8 SDK; the .NET Framework 4.8 tests need Windows with the .NET Framework 4.8 targeting pack
-(installed with Visual Studio or the .NET Framework 4.8 Developer Pack). The library targets **netstandard2.0** and
-**net8.0**, so it can be used from .NET 8 and later as well as from .NET Framework 4.8 (for example in Visio
-add-ins). On 2026-12-16 all tests and the 30 real models passed on .NET 8 and on .NET Framework 4.8.1, with results
+(installed with Visual Studio or the .NET Framework 4.8 Developer Pack). The library targets **netstandard2.0**,
+**net472** and **net8.0**, so it can be used from .NET 8 and later as well as from .NET Framework 4.7.2 and later (for
+example in Visio add-ins). On 2026-12-24 all tests and the 30 real models passed on .NET 8 and on .NET Framework 4.8.1, with results
 identical to Java (32-bit .NET Framework was last checked on 2026-12-10). The conversions between numbers and text that SiSi needs Java-identical are
 computed exactly, as .NET Framework's own (`double.Parse`, the `"R"` format) are not always exact.
 
 ## Related projects
 
 - [alps.java.api](https://github.com/I2PM/alps.java.api), the reference implementation, with alps-sisi
-- [alps.python.api](https://github.com/I2PM/alps.python.api) and
-  [alps.typescript.api](https://github.com/I2PM/alps.typescript.api), the Python and TypeScript counterparts
+- [alps.python.api](https://github.com/I2PM/alps.python.api),
+  [alps.typescript.api](https://github.com/I2PM/alps.typescript.api) and
+  [alps.rust.api](https://github.com/I2PM/alps.rust.api), the Python, TypeScript and Rust counterparts, all version 1.2.0
 - [alps.conformance](https://github.com/I2PM/alps.conformance), the shared conformance suite
 - [Standard PASS ontology](https://github.com/I2PM/Standard-PASS-Ontology),
   [ALPS_ONT](https://github.com/MatthesElstermann/ALPS_ONT)
 
 ## License
 
-MIT, see [LICENSE](../LICENSE).
+MIT, see [LICENSE](https://github.com/I2PM/alps.net.api/blob/main/LICENSE).

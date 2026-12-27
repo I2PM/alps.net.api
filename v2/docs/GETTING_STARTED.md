@@ -13,20 +13,27 @@ The same tutorial exists for the other PASS libraries, with the same model and t
 
 ## 1. Get the library
 
-You need the .NET 8 SDK or later. Download `alps.net.api.1.1.1.nupkg` from the
-[release](https://github.com/I2PM/alps.net.api/releases/tag/v1.1.1) and put it in a folder. Add that folder as a
-package source, then make a console project with the package:
+You need the [.NET SDK](https://dotnet.microsoft.com/download), version 8 or later. Download
+`alps.net.api.1.2.0.nupkg` from the [release](https://github.com/I2PM/alps.net.api/releases/tag/v1.2.0) and put it in a
+folder. Tell .NET once that packages are found there, with the full path of the folder (a relative path does not work):
 
 ```sh
-dotnet nuget add source path/to/folder --name alps-local
-dotnet new console -o GettingStarted
-cd GettingStarted
-dotnet add package alps.net.api --version 1.1.1
+dotnet nuget add source C:/full/path/to/folder --name alps-local
 ```
 
-Replace `Program.cs` with the program, saved as `GettingStarted.cs`, and run it with `dotnet run`. The package also
-works on .NET Framework 4.8, see [Installing](../README.md#installing). Everything below is in the namespace
-`Alps.Api`.
+Then make a console project with the package:
+
+```sh
+dotnet new console -o GettingStarted
+cd GettingStarted
+dotnet add package alps.net.api --version 1.2.0
+```
+
+Delete `Program.cs`, save the program as `GettingStarted.cs` in this folder, and start it with `dotnet run`. It writes
+its files to the same folder. Each tutorial gets its own project, because a project has only one `Main`.
+
+The package also works on .NET Framework 4.8, see [Installing](../README.md#installing). Everything below is in the
+namespace `Alps.Api`.
 
 ## 2. The parts of a PASS model
 
@@ -116,15 +123,16 @@ doc.Save(Path.Combine(folder, "order-process.ttl"));      // the same model in T
 
 The format is taken from the file extension: `.owl`, `.rdf` and `.xml` for RDF/XML, `.ttl` for Turtle, `.jsonld` and
 `.json` for JSON-LD and `.nt` for N-Triples. The `.owl` file opens in the other PASS tools, such as the
-[Visio add-in](https://github.com/I2PM/ALPS-Visio-Add-In).
+[Visio add-in](https://github.com/MatthesElstermann/ALPS-Visio-Add-In).
 
-## 5. Load a model and read it
+## 5. Open a model and read it
 
-Loading works the same for any of the formats. This walks through every subject, its states and their transitions:
+`PassDocument.Open` reads any of the formats, and remembers where the model came from. This walks through every
+subject, its states and their transitions:
 
 <!-- snippet: read -->
 ```csharp
-var loaded = PassDocument.Load(Path.Combine(folder, "order-process.owl"));
+var loaded = PassDocument.Open(Path.Combine(folder, "order-process.owl"));
 foreach (var m in loaded.ProcessModels)
 {
     foreach (var subject in m.Subjects)
@@ -239,7 +247,7 @@ switches rules off (`Disable`), and validates automatically on loading or saving
 ## 8. Change the model
 
 Now connect the new state: the transition `OrderReceived` leads to it instead, and a new transition leads on to
-sending the delivery. Then validate again and save:
+sending the delivery. Then validate again and save. `Save()` writes the model back to the file it was opened from:
 
 <!-- snippet: fix -->
 ```csharp
@@ -249,7 +257,7 @@ orderReceived.Target = checkStock;
 shopSbd.CreateTransition("StockChecked", checkStock, sendDeliveryState);
 report = loaded.Validate();
 Console.WriteLine($"conforms: {(report.Conforms ? "true" : "false")}, issues: {report.Issues.Count}");
-loaded.Save(Path.Combine(folder, "order-process.owl"));
+loaded.Save();      // back to the file it was opened from
 ```
 
 ```text
@@ -335,16 +343,12 @@ Shop: AwaitOrder -> CheckStock -> SendDelivery -> Done
 
 ## Where to go next
 
-- **Your own models.** Load a model from the Visio add-in or another PASS tool with `PassDocument.Load(path)` and
-  print it as in step 5. Models with several layers, extensions and interface subjects are described in the
-  [README](../README.md#features).
+- **[Working together on a model](WORKING_TOGETHER.md)**: several people change one model without losing anything; with
+  git, and on a server.
+- **[Checking and simulating a model](CHECK_AND_SIMULATE.md)**: what is wrong with a model from another tool, and how
+  long the process takes.
+- **Your own models.** Open a model from the Visio add-in or another PASS tool with `PassDocument.Open(path)` and
+  print it as in step 5. What else the library can do is described in the [README](../README.md#features).
 - **Everything else in a model.** Properties without a typed member, such as SimpleSim values or the 2D layout, are
   read and written by IRI: `state.Value(AlpsTerms.hasSimpleSimDurationMeanValue)`, `state.SetValue(...)`,
-  `subject.Related(...)`. The class `AlpsTerms` (and `StandardPass`) has the IRIs of all ontology terms. Inside the
-  namespace `Alps.Api` it is also called `Alps`; outside, `Alps` alone means the namespace. See the
-  [quick start](../README.md#quick-start).
-- **Simulation and the model check.** `SiSi.Run(model)` (namespace `Alps.Api.Sisi`) computes times, chances and
-  costs (SimpleSim), and `ModelCheck.Run(model, options)` runs the model check of the Visio add-in. See the
-  [quick start](../README.md#quick-start) and [Features](../README.md#features).
-- **Files from other tools.** Invalid IRIs and values are repaired or kept and reported in `doc.LoadIssues`, see
-  [Features](../README.md#features).
+  `subject.Related(...)`. The classes `StandardPass` and `AlpsTerms` have the IRIs of all ontology terms.

@@ -8,7 +8,7 @@ This repository holds two libraries:
 
 | Folder | Library | State |
 |---|---|---|
-| [`v2/`](v2/README.md) | **Alps.Api 1.1.1** (package `alps.net.api` 1.1.1, namespace `Alps.Api`) | current; netstandard2.0 and net8.0, tested on .NET Framework 4.8 |
+| [`v2/`](v2/README.md) | **Alps.Api 1.2.0** (package `alps.net.api` 1.2.0, namespace `Alps.Api`) | current; netstandard2.0 and net8.0, tested on .NET Framework 4.8 |
 | [`alps .net api/`](alps%20.net%20api) | alps.net.api 0.9.x (namespace `alps.net.api`) | the earlier library, no longer developed |
 
 ## The current library: v2
@@ -19,10 +19,14 @@ the model check. It is the .NET counterpart of [alps.java.api](https://github.co
 [alps.typescript.api](https://github.com/I2PM/alps.typescript.api) and
 [alps.rust.api](https://github.com/I2PM/alps.rust.api): all of them give exactly the same results on the shared
 conformance suite, [alps.conformance](https://github.com/I2PM/alps.conformance), which the CI checks on every push.
-New to it? [Getting started](v2/docs/GETTING_STARTED.md) builds, checks and walks through a small model step by step.
+New to it? Three tutorials show it step by step: [Getting started](v2/docs/GETTING_STARTED.md),
+[Working together on a model](v2/docs/WORKING_TOGETHER.md) and
+[Checking and simulating a model](v2/docs/CHECK_AND_SIMULATE.md).
 
-Version 1.1.1 is on the [releases page](https://github.com/I2PM/alps.net.api/releases/tag/v1.1.1), with the NuGet
-package `alps.net.api.1.1.1.nupkg` (see [Installing](v2/README.md#installing)).
+Version 1.2.0 is on the [releases page](https://github.com/I2PM/alps.net.api/releases/tag/v1.2.0), with the NuGet
+package `alps.net.api.1.2.0.nupkg` (see [Installing](v2/README.md#installing)).
+
+Files made to use up memory or to contact other computers are refused: see [SECURITY.md](SECURITY.md).
 
 ## The earlier library: 0.9.x
 

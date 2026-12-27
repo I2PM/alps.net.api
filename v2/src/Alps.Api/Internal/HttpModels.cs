@@ -188,15 +188,18 @@ namespace Alps.Api.Internal
             return (new StoredModel(answer.Body, format, address.BaseIri, Revision(answer.Body, format, address.BaseIri)), etag);
         }
 
-        /// <summary>The content hash; for a model that has none (see <see cref="PassDocument.ContentHash"/>) the hash of the bytes.</summary>
+        /// <summary>
+        /// The content hash; the hash of the bytes for a model that has none (see <see cref="PassDocument.ContentHash"/>),
+        /// and for one that cannot be read with the default options: the caller's options may allow it, or else reading it
+        /// reports why.
+        /// </summary>
         private static string Revision(byte[] content, RdfFormat format, string baseIri)
         {
-            var doc = ParseQuietly(content, format, baseIri);
             try
             {
-                return doc.ContentHash();
+                return ParseQuietly(content, format, baseIri).ContentHash();
             }
-            catch (InvalidOperationException)
+            catch (Exception e) when (e is InvalidOperationException || e is UnreadableDocumentException)
             {
                 return "bytes:" + CanonicalTurtle.Sha256(content);
             }

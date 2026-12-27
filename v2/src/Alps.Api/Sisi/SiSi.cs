@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
-using System.Runtime.ExceptionServices;
-using System.Threading;
+using Alps.Api.Internal;
 using Microsoft.Extensions.Logging;
 
 namespace Alps.Api.Sisi
@@ -63,7 +62,7 @@ namespace Alps.Api.Sisi
         private static SimulationResult Logged(string model, SiSiSettings settings, Func<SimulationResult> run)
         {
             var started = Stopwatch.StartNew();
-            var result = OnLargeStack(run);
+            var result = OwnThread.Run("SiSi", StackSize, run);
             var log = AlpsLogging.Logger(typeof(SiSi));
             if (log.IsEnabled(LogLevel.Information))
             {
@@ -72,32 +71,6 @@ namespace Alps.Api.Sisi
                     result.Subjects.Count, result.Findings.Count, result.FindingsIn(Section.Construction).Count,
                     result.FindingsIn(Section.Additional).Count, result.FindingsIn(Section.RuntimeChance).Count, started.ElapsedMilliseconds);
             }
-            return result;
-        }
-
-        /// <summary>Runs a function on a thread with a large stack and returns its result (or throws its exception).</summary>
-        private static T OnLargeStack<T>(Func<T> work)
-        {
-            T result = default!;
-            ExceptionDispatchInfo? failure = null;
-            var thread = new Thread(() =>
-            {
-                try
-                {
-                    result = work();
-                }
-                catch (Exception e)
-                {
-                    failure = ExceptionDispatchInfo.Capture(e);
-                }
-            }, StackSize)
-            {
-                Name = "SiSi",
-                IsBackground = true,
-            };
-            thread.Start();
-            thread.Join();
-            failure?.Throw();
             return result;
         }
     }

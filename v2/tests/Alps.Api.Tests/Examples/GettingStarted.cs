@@ -57,7 +57,7 @@ public static class GettingStarted
         // [/save]
 
         // [read]
-        var loaded = PassDocument.Load(Path.Combine(folder, "order-process.owl"));
+        var loaded = PassDocument.Open(Path.Combine(folder, "order-process.owl"));
         foreach (var m in loaded.ProcessModels)
         {
             foreach (var subject in m.Subjects)
@@ -111,7 +111,7 @@ public static class GettingStarted
         shopSbd.CreateTransition("StockChecked", checkStock, sendDeliveryState);
         report = loaded.Validate();
         Console.WriteLine($"conforms: {(report.Conforms ? "true" : "false")}, issues: {report.Issues.Count}");
-        loaded.Save(Path.Combine(folder, "order-process.owl"));
+        loaded.Save();      // back to the file it was opened from
         // [/fix]
 
         // [snapshot]

@@ -10,6 +10,8 @@ namespace Alps.Api.Sisi
     {
         /// <summary>How many earlier messages to the same subject are tried when looking for the one a message answers.</summary>
         public const int MaximumResponseContextSkips = 5;
+        /// <summary>How many steps one path may have; the calculation follows a path recursively.</summary>
+        public const int MaximumPathLength = 500;
         private const double NanosPerDay = 24.0 * 60 * 60 * 1_000_000_000;
 
         public bool ErrorReportRun;
@@ -29,6 +31,18 @@ namespace Alps.Api.Sisi
         private readonly Func<string, string?> labelOf;
         private readonly OrderedMap<string, MessageCategory> messageCategories = new OrderedMap<string, MessageCategory>(StringComparer.Ordinal);
         private readonly ProcessSnapshot model;
+        /// <summary>The steps of all paths built so far.</summary>
+        private int pathSteps;
+        /// <summary>While a macro is set up: the length of the path to the state calling it.</summary>
+        public int CallerPathLength;
+
+        /// <summary>Thrown while building a behavior's paths when they exceed the limits.</summary>
+        public sealed class TooManyPathsException : Exception
+        {
+            public TooManyPathsException(string limit) : base(limit)
+            {
+            }
+        }
 
         private sealed class MessageCategory
         {
@@ -351,6 +365,21 @@ namespace Alps.Api.Sisi
             total.Max += t.MaxNanos / NanosPerDay;
         }
 
+        /// <summary>Counts a step of a path, <paramref name="length"/> steps from its start.</summary>
+        public void CountPathStep(int length)
+        {
+            if (length > MaximumPathLength)
+            {
+                throw new TooManyPathsException(FormattableString.Invariant($"a path has more than {MaximumPathLength} steps"));
+            }
+            if (pathSteps >= Settings.MaxPathSteps)
+            {
+                throw new TooManyPathsException(FormattableString.Invariant(
+                    $"the paths of the model have more than {Settings.MaxPathSteps} steps in total"));
+            }
+            pathSteps++;
+        }
+
         public Distribution? TransmissionTime(string messageName) => transmissionTimes.TryGetValue(messageName, out var d) ? d : null;
 
         public SubjectRun? Subject(string name) => internalSubjects.Get(name) ?? interfaceSubjects.Get(name);
@@ -363,7 +392,7 @@ namespace Alps.Api.Sisi
         }
 
         /// <summary>The run of a macro behavior, set up once; null for a macro that (indirectly) calls itself.</summary>
-        public SubjectRun? Macro(SubjectBehaviorSnapshot macro, SubjectRun caller, StateSnapshot callingState)
+        public SubjectRun? Macro(SubjectBehaviorSnapshot macro, SubjectRun caller, StateSnapshot callingState, int pathLength)
         {
             if (macros.TryGetValue(macro.Iri, out var done)) return done;
             if (runsByBehavior.TryGetValue(macro.Iri, out var ofSubject) && ofSubject.Root != null) return ofSubject;
@@ -375,7 +404,10 @@ namespace Alps.Api.Sisi
             }
             macrosInProgress.Add(macro.Iri);
             var run = new MacroRun(macro, this);
+            var outer = CallerPathLength;
+            CallerPathLength = pathLength;
             run.InitializeSubject();
+            CallerPathLength = outer;
             macrosInProgress.Remove(macro.Iri);
             macros[macro.Iri] = run;
             macroRuns.Add(run);

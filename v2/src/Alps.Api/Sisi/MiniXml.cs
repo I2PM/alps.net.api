@@ -23,8 +23,22 @@ namespace Alps.Api.Sisi
         /// <summary>All text inside the element, in document order (like ElementTree's itertext).</summary>
         public string Text()
         {
+            // without recursion: the elements may be nested deeper than the stack
             var sb = new StringBuilder();
-            foreach (var c in Children) sb.Append(c is XmlNode n ? n.Text() : (string)c);
+            var todo = new Stack<object>();
+            todo.Push(this);
+            while (todo.Count > 0)
+            {
+                var next = todo.Pop();
+                if (next is XmlNode n)
+                {
+                    for (var k = n.Children.Count - 1; k >= 0; k--) todo.Push(n.Children[k]);
+                }
+                else
+                {
+                    sb.Append((string)next);
+                }
+            }
             return sb.ToString();
         }
 
@@ -185,51 +199,29 @@ namespace Alps.Api.Sisi
             }
         }
 
+        /// <summary>Reads an element with everything in it, without recursion: elements may be nested deeper than the stack.</summary>
         private XmlNode Element()
         {
-            if (Current != '<' || i >= text.Length) Fail("syntax error");
-            i++;
-            var tag = Name();
+            var root = StartTag(out var isEmpty);
+            if (isEmpty) return root;
+            var open = new Stack<XmlNode>();
+            open.Push(root);
             for (;;)
             {
-                Spaces();
-                if (At("/>"))
-                {
-                    i += 2;
-                    return new XmlNode(tag, new List<object>());
-                }
-                if (i < text.Length && text[i] == '>')
-                {
-                    i++;
-                    break;
-                }
-                Name();
-                Spaces();
-                if (i >= text.Length || text[i] != '=') Fail("not well-formed (invalid token)");
-                i++;
-                Spaces();
-                var quote = Current;
-                if (i >= text.Length || (quote != '"' && quote != '\'')) Fail("not well-formed (invalid token)");
-                var end = text.IndexOf(quote, i + 1);
-                if (end < 0) Fail("unclosed token");
-                Decode(text.Substring(i + 1, end - i - 1));
-                i = end + 1;
-            }
-            var children = new List<object>();
-            for (;;)
-            {
+                var children = open.Peek().Children;
                 if (i >= text.Length) Fail("no element found");
                 if (At("</"))
                 {
                     i += 2;
                     var closing = Name();
-                    if (closing != tag) Fail("mismatched tag");
+                    if (closing != open.Peek().Name) Fail("mismatched tag");
                     Spaces();
                     if (i >= text.Length || text[i] != '>') Fail("not well-formed (invalid token)");
                     i++;
-                    return new XmlNode(tag, children);
+                    open.Pop();
+                    if (open.Count == 0) return root;
                 }
-                if (At("<!--"))
+                else if (At("<!--"))
                 {
                     var end = text.IndexOf("-->", i + 4, StringComparison.Ordinal);
                     if (end < 0) Fail("unclosed token");
@@ -250,7 +242,9 @@ namespace Alps.Api.Sisi
                 }
                 else if (text[i] == '<')
                 {
-                    children.Add(Element());
+                    var child = StartTag(out isEmpty);
+                    children.Add(child);
+                    if (!isEmpty) open.Push(child);
                 }
                 else
                 {
@@ -259,6 +253,40 @@ namespace Alps.Api.Sisi
                     children.Add(Decode(text.Substring(i, end - i)));
                     i = end;
                 }
+            }
+        }
+
+        private XmlNode StartTag(out bool isEmpty)
+        {
+            isEmpty = true;
+            if (Current != '<' || i >= text.Length) Fail("syntax error");
+            i++;
+            var tag = Name();
+            for (;;)
+            {
+                Spaces();
+                if (At("/>"))
+                {
+                    i += 2;
+                    return new XmlNode(tag, new List<object>());
+                }
+                if (i < text.Length && text[i] == '>')
+                {
+                    i++;
+                    isEmpty = false;
+                    return new XmlNode(tag, new List<object>());
+                }
+                Name();
+                Spaces();
+                if (i >= text.Length || text[i] != '=') Fail("not well-formed (invalid token)");
+                i++;
+                Spaces();
+                var quote = Current;
+                if (i >= text.Length || (quote != '"' && quote != '\'')) Fail("not well-formed (invalid token)");
+                var end = text.IndexOf(quote, i + 1);
+                if (end < 0) Fail("unclosed token");
+                Decode(text.Substring(i + 1, end - i - 1));
+                i = end + 1;
             }
         }
     }

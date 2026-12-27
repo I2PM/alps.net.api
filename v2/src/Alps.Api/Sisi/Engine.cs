@@ -439,6 +439,8 @@ namespace Alps.Api.Sisi
 
         public readonly SubjectRun Run;
         public readonly PathTree? Parent;
+        /// <summary>The number of steps from the start of the path to this one, including those of the calling macro states.</summary>
+        private readonly int length;
         /// <summary>Null only for terminal nodes.</summary>
         public readonly StateSnapshot State;
         public readonly TransitionSnapshot? Input;
@@ -448,6 +450,7 @@ namespace Alps.Api.Sisi
         {
             Run = run;
             Parent = parent;
+            length = parent == null ? run.Simulation.CallerPathLength + 1 : parent.length + 1;
             State = state;
             Input = input;
             Chance = chance;
@@ -477,6 +480,7 @@ namespace Alps.Api.Sisi
         /// <summary>Builds this path and everything after it; false if it leads nowhere.</summary>
         public bool Initialize()
         {
+            Sim.CountPathStep(length);
             if (Occurrences(State) > Run.Settings.MaxRecursionDepth)
             {
                 // visited too often on this branch without reaching an end: the branch ends here
@@ -1148,7 +1152,7 @@ namespace Alps.Api.Sisi
                 if (state.MacroBehavior != null)
                 {
                     macroCalled = true;
-                    macroRun = run.Macro(state.MacroBehavior, state);
+                    macroRun = run.Macro(state.MacroBehavior, state, length);
                     if (macroRun != null)
                     {
                         if (macroRun.Root != null)

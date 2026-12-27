@@ -49,6 +49,8 @@ namespace Alps.Api
         private long storedRevision = -1;
         /// <summary>Whether the document was read with <see cref="IriHandling.Strict"/>, which then holds for merges, too.</summary>
         private bool strictIris;
+        /// <summary>Whether the document was read with <see cref="LoadOptions.AllowRemoteContexts"/>; also holds for merges.</summary>
+        private bool remoteContexts;
 
         private PassDocument(PassGraph raw, string baseIri, IReadOnlyList<LoadIssue>? loadIssues = null,
             IEnumerable<KeyValuePair<string, string>>? extraPrefixes = null)
@@ -101,6 +103,7 @@ namespace Alps.Api
                 IriHandling = options?.IriHandling ?? IriHandling.Repair,
                 OnIssue = options?.OnIssue,
                 Validation = options?.Validation,
+                AllowRemoteContexts = options?.AllowRemoteContexts ?? false,
             };
             return Parse(data, parse);
         }
@@ -136,6 +139,7 @@ namespace Alps.Api
                 IriHandling = options?.IriHandling ?? IriHandling.Repair,
                 OnIssue = options?.OnIssue,
                 Validation = options?.Validation,
+                AllowRemoteContexts = options?.AllowRemoteContexts ?? false,
             });
             doc.origin = new Origin(location, stored);
             doc.storedRevision = doc.Revision;
@@ -171,6 +175,9 @@ namespace Alps.Api
             ScanResult? scan = null;
             try
             {
+                // before any parser sees the text: running out of stack would end the process
+                if (format == RdfFormat.JsonLd) DocumentLimits.CheckJsonNesting(text);
+                else if (format != RdfFormat.RdfXml) DocumentLimits.CheckTurtleNesting(text);
                 if (format == RdfFormat.RdfXml) scan = IriRepair.ScanRdfXml(textData ?? IriRepair.Decode(data!), repair);
                 else if (format == RdfFormat.JsonLd) scan = IriRepair.ScanJsonLd(Internal.Text.StartsWithBom(text) ? text.Substring(1) : text, repair);
             }
@@ -180,12 +187,17 @@ namespace Alps.Api
             }
             var issues = new List<LoadIssue>(scan?.Issues ?? new List<LoadIssue>());
             if (!repair && issues.Count > 0) throw new InvalidIriException(issues);
-            var source = format == RdfFormat.RdfXml ? IriRepair.ExpandInternalEntities(scan!.Text) : scan?.Text ?? text;
-            if (format == RdfFormat.RdfXml) RequireQualifiedRoot(source, name);
+            var source = scan?.Text ?? text;
             List<RdfTriple> triples;
             try
             {
-                triples = RdfParsers.Parse(source, format.Value, baseIri);
+                if (format == RdfFormat.RdfXml)
+                {
+                    source = DocumentLimits.ExpandEntities(source);
+                    DocumentLimits.CheckXmlNesting(source);
+                    RequireQualifiedRoot(source);
+                }
+                triples = RdfParsers.Parse(source, format.Value, baseIri, options.AllowRemoteContexts);
             }
             catch (Exception e) when (e is not UnreadableDocumentException)
             {
@@ -206,6 +218,7 @@ namespace Alps.Api
                 .OrderBy(s => s, StringComparer.Ordinal).ToList();
             var doc = new PassDocument(raw, declared.Count > 0 ? declared[0] : baseIri, issues);
             doc.strictIris = options.IriHandling == IriHandling.Strict;
+            doc.remoteContexts = options.AllowRemoteContexts;
             var validation = options.Validation;
             if (validation != null)
             {
@@ -488,6 +501,7 @@ namespace Alps.Api
             merged.origin = new Origin(from.Location, now);
             merged.validationOptions = validationOptions;
             merged.strictIris = strictIris;
+            merged.remoteContexts = remoteContexts;
             return result;
         }
 
@@ -498,6 +512,7 @@ namespace Alps.Api
             Format = stored.Format,
             BaseIri = stored.BaseIri,
             IriHandling = strictIris ? IriHandling.Strict : IriHandling.Repair,
+            AllowRemoteContexts = remoteContexts,
             Quiet = true,
         });
 
@@ -763,33 +778,18 @@ namespace Alps.Api
         /// RDF/XML needs a namespaced root element (rdf:RDF or a typed node); a parser could otherwise read any other
         /// XML file, such as an HTML export, as an empty model.
         /// </summary>
-        private static void RequireQualifiedRoot(string text, string name)
+        private static void RequireQualifiedRoot(string text)
         {
-            var rest = Internal.Text.StartsWithBom(text) ? text.Substring(1) : text;
-            for (;;)
+            var start = DocumentLimits.AfterProlog(text);
+            var end = start < text.Length && text[start] == '<' ? text.IndexOf('>', start) : -1;
+            if (end < 0) return;
+            var name = start + 1;
+            while (name < end && !char.IsWhiteSpace(text[name]) && text[name] != '/') name++;
+            var root = text.Substring(start + 1, name - start - 1);
+            if (root.Length > 0 && root.IndexOf(':') < 0 && !Regex.IsMatch(text.Substring(name, end - name), "\\sxmlns\\s*="))
             {
-                rest = Internal.Text.JsTrimStart(rest);
-                if (rest.StartsWith("<?", StringComparison.Ordinal)) rest = SliceAfter(rest, "?>");
-                else if (rest.StartsWith("<!--", StringComparison.Ordinal)) rest = SliceAfter(rest, "-->");
-                else if (rest.StartsWith("<!DOCTYPE", StringComparison.Ordinal))
-                {
-                    var bracket = rest.IndexOf('[');
-                    var close = rest.IndexOf('>');
-                    rest = bracket >= 0 && bracket < close ? SliceAfter(rest, "]>") : Slice(rest, close + 1);
-                }
-                else break;
-            }
-            var tag = Regex.Match(rest, "^<([^\\s/>]+)([^>]*)>");
-            if (tag.Success && tag.Groups[1].Value.IndexOf(':') < 0 && !Regex.IsMatch(tag.Groups[2].Value, "\\sxmlns\\s*="))
-            {
-                throw new UnreadableDocumentException(
-                    $"Not a readable RDF_XML document: {name}: the root element <{tag.Groups[1].Value}> has no namespace");
+                throw new FormatException($"the root element <{root}> has no namespace");
             }
         }
-
-        // JavaScript's slice(indexOf(s) + s.length): a missing s gives an index of -1
-        private static string SliceAfter(string text, string s) => Slice(text, text.IndexOf(s, StringComparison.Ordinal) + s.Length);
-
-        private static string Slice(string text, int start) => start <= 0 ? text : start >= text.Length ? "" : text.Substring(start);
     }
 }

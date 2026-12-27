@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace Alps.Api.Sisi
 {
@@ -14,6 +15,8 @@ namespace Alps.Api.Sisi
         public readonly SiSiSettings Settings;
         public PathTree? Root;
         public bool RootValid;
+        /// <summary>The paths exceeded the limits (see <see cref="SiSiSettings.MaxPathSteps"/>): not simulated, and reported as such.</summary>
+        private bool tooManyPaths;
         public StateSnapshot? StartState;
         public readonly List<SubjectRun> ExtendingSubjects = new List<SubjectRun>();
         private readonly List<StateSnapshot> entryStateExtensions = new List<StateSnapshot>();
@@ -81,7 +84,32 @@ namespace Alps.Api.Sisi
                 Finding(Severity.Warning, null, $"Warning! No Start State found in SBD of: {Name}");
                 return;
             }
-            Root = PathTree.NewRoot(this, StartState);
+            try
+            {
+                BuildPaths(StartState);
+            }
+            catch (Simulation.TooManyPathsException e)
+            {
+                tooManyPaths = true;
+                Root = null;
+                RootValid = false;
+                additionalEntryPaths.Clear();
+                ResponseObjects.Clear();
+                FirstSendPaths.Clear();
+                TriggerPaths.Clear();
+                Finding(Severity.Error, null, $"The behavior of {Name} is not simulated: {e.Message}."
+                    + " Fewer choices in a row, or a smaller recursion depth, reduce the paths.");
+                return;
+            }
+            CompareMessagesSentInSidAndSbd();
+            TryToCalculateAllResponsePaths();
+            TryToCalculateAllFirstSendPaths();
+            TryToCalculateAllTriggerPaths(null);
+        }
+
+        private void BuildPaths(StateSnapshot start)
+        {
+            Root = PathTree.NewRoot(this, start);
             RootValid = Root.Initialize();
             if (!RootValid)
             {
@@ -92,10 +120,6 @@ namespace Alps.Api.Sisi
                 RuntimeClear = false;
             }
             CreateAdditionalEntryPaths();
-            CompareMessagesSentInSidAndSbd();
-            TryToCalculateAllResponsePaths();
-            TryToCalculateAllFirstSendPaths();
-            TryToCalculateAllTriggerPaths(null);
         }
 
         private StateSnapshot? FindStartState()
@@ -237,6 +261,7 @@ namespace Alps.Api.Sisi
         private void CollectMessagesInSbd(HashSet<string> sent, HashSet<string> received, HashSet<SubjectRun> seen)
         {
             if (!seen.Add(this)) return;
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             foreach (var e in ExtendingSubjects) e.CollectMessagesInSbd(sent, received, seen);
             foreach (var m in MessagesSentInSbd) sent.Add(m);
             foreach (var m in MessagesReceivedInSbd) received.Add(m);
@@ -300,8 +325,11 @@ namespace Alps.Api.Sisi
 
         // ------------------------------------------------------------------ what this subject answers
 
-        public ResponseObject? ResponseObjectFor(string sender, string inquiry, string response)
+        /// <remarks><paramref name="asked"/>: the subjects asked already, as subjects can extend each other in a circle.</remarks>
+        public ResponseObject? ResponseObjectFor(string sender, string inquiry, string response, HashSet<SubjectRun>? asked = null)
         {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+            (asked ??= new HashSet<SubjectRun>()).Add(this);
             ResponseObject? found = null;
             var bySubject = ResponseObjects.Get(sender);
             if (bySubject != null)
@@ -313,8 +341,8 @@ namespace Alps.Api.Sisi
             {
                 foreach (var e in ExtendingSubjects)
                 {
-                    if (ReferenceEquals(e, this)) continue;
-                    found = e.ResponseObjectFor(sender, inquiry, response);
+                    if (asked.Contains(e)) continue;
+                    found = e.ResponseObjectFor(sender, inquiry, response, asked);
                     if (found != null) break;
                 }
             }
@@ -333,8 +361,11 @@ namespace Alps.Api.Sisi
             return found;
         }
 
-        public ResponseObject? FirstSendObject(string receiver, string message)
+        /// <remarks><paramref name="asked"/>: the subjects asked already, as subjects can extend each other in a circle.</remarks>
+        public ResponseObject? FirstSendObject(string receiver, string message, HashSet<SubjectRun>? asked = null)
         {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+            (asked ??= new HashSet<SubjectRun>()).Add(this);
             ResponseObject? result = null;
             var byMessage = FirstSendPaths.Get(receiver);
             if (byMessage != null)
@@ -349,8 +380,8 @@ namespace Alps.Api.Sisi
             {
                 foreach (var e in ExtendingSubjects)
                 {
-                    if (ReferenceEquals(e, this)) continue;
-                    result = e.FirstSendObject(receiver, message);
+                    if (asked.Contains(e)) continue;
+                    result = e.FirstSendObject(receiver, message, asked);
                     if (result != null) break;
                 }
             }
@@ -496,6 +527,7 @@ namespace Alps.Api.Sisi
         public bool IsActivatedBy(string subjectName, List<SubjectRun>? checkedRuns)
         {
             if (activatedByCache.TryGetValue(subjectName, out var cached)) return cached;
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             var result = false;
             if (Root != null && Root.State != null && Root.State.Kind == StateKind.Receive)
             {
@@ -544,13 +576,14 @@ namespace Alps.Api.Sisi
 
         public void TryToCalculateAllFirstSendPaths()
         {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             foreach (var byReceiver in FirstSendPaths.Values.ToList())
             {
                 foreach (var r in byReceiver.Values.ToList())
                 {
                     var previous = r.AverageDuration.Mean;
                     r.TryToCalculateChanceAndTime();
-                    if (previous != r.AverageDuration.Mean)
+                    if (!previous.Equals(r.AverageDuration.Mean)) // Equals: NaN stays NaN, or two subjects would call each other forever
                     {
                         var target = Simulation.Subject(r.TargetSubject);
                         if (target != null && !ReferenceEquals(target, this))
@@ -566,6 +599,7 @@ namespace Alps.Api.Sisi
         public void TryToCalculateAllTriggerPaths(List<string>? triggeredSubjects)
         {
             if (triggeredSubjects != null && triggeredSubjects.Contains(Name)) return;
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             foreach (var bySubject in TriggerPaths.Values.ToList())
             {
                 foreach (var byInquiry in bySubject.Values.ToList())
@@ -699,7 +733,7 @@ namespace Alps.Api.Sisi
         /// <summary>Every state and transition should lie on a valid path; group states are containers and do not count.</summary>
         public void CheckAllStatesAndTransitionsInAPath()
         {
-            if (Behavior == null) return;
+            if (Behavior == null || tooManyPaths) return;
             var inTree = new HashSet<string>(visitedTransitions.Concat(StatesInTree), StringComparer.Ordinal);
             foreach (var p in additionalEntryPaths) CollectStates(p, inTree);
             foreach (var s in Behavior.States)
@@ -726,7 +760,8 @@ namespace Alps.Api.Sisi
         public void Finding(Severity severity, ElementSnapshot? element, string message) =>
             Simulation.Report(severity, Name, element == null ? Iri : element.Iri, message);
 
-        public SubjectRun? Macro(SubjectBehaviorSnapshot macroBehavior, StateSnapshot caller) => Simulation.Macro(macroBehavior, this, caller);
+        public SubjectRun? Macro(SubjectBehaviorSnapshot macroBehavior, StateSnapshot caller, int pathLength) =>
+            Simulation.Macro(macroBehavior, this, caller, pathLength);
 
         public SubjectResult Result()
         {

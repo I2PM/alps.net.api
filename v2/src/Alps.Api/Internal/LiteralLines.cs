@@ -212,7 +212,7 @@ namespace Alps.Api.Internal
     /// A light scan of RDF/XML text for the elements with an rdf:datatype attribute (for every prefix bound to the RDF
     /// namespace): their text content (character and predefined entity references and CDATA sections resolved,
     /// comments and processing instructions left out, line ends normalized as XML does) and the line of their end tag.
-    /// Internal entities are expected expanded (<see cref="IriRepair.ExpandInternalEntities"/>).
+    /// Internal entities are expected expanded (<see cref="DocumentLimits.ExpandEntities"/>).
     /// </summary>
     internal static class RdfXmlScan
     {
@@ -220,7 +220,7 @@ namespace Alps.Api.Internal
 
         private sealed class Open
         {
-            public Open(string name, Dictionary<string, string> namespaces, string? datatype)
+            public Open(string name, XmlScope namespaces, string? datatype)
             {
                 Name = name;
                 Namespaces = namespaces;
@@ -228,7 +228,7 @@ namespace Alps.Api.Internal
             }
 
             public string Name { get; }
-            public Dictionary<string, string> Namespaces { get; }
+            public XmlScope Namespaces { get; }
             public string? Datatype { get; set; }
             public StringBuilder Content { get; } = new StringBuilder();
         }
@@ -238,7 +238,7 @@ namespace Alps.Api.Internal
         {
             var result = new List<XmlLiteral>();
             var stack = new List<Open>();
-            var rootNamespaces = new Dictionary<string, string>(StringComparer.Ordinal);
+            var rootNamespaces = new XmlScope();
             var line = 1;
             var i = 0;
             var n = text.Length;
@@ -379,7 +379,7 @@ namespace Alps.Api.Internal
         }
 
         /// <summary>Reads a start tag at <paramref name="i"/>; null if it cannot be read.</summary>
-        private static Open? StartTag(string text, int i, ref int line, Dictionary<string, string> inherited, out bool selfClosing, out int next)
+        private static Open? StartTag(string text, int i, ref int line, XmlScope inherited, out bool selfClosing, out int next)
         {
             selfClosing = false;
             next = -1;
@@ -442,15 +442,15 @@ namespace Alps.Api.Internal
             foreach (var (attrName, value) in attributes)
             {
                 if (!attrName.StartsWith("xmlns:", StringComparison.Ordinal)) continue;
-                if (ReferenceEquals(namespaces, inherited)) namespaces = new Dictionary<string, string>(inherited, StringComparer.Ordinal);
-                namespaces[attrName.Substring(6)] = value;
+                if (ReferenceEquals(namespaces, inherited)) namespaces = new XmlScope(inherited);
+                namespaces.Bind(attrName.Substring(6), value);
             }
             string? datatype = null;
             foreach (var (attrName, value) in attributes)
             {
                 var colon = attrName.IndexOf(':');
                 if (colon <= 0 || attrName.Substring(colon + 1) != "datatype") continue;
-                if (namespaces.TryGetValue(attrName.Substring(0, colon), out var ns) && ns == RdfNs) datatype = value;
+                if (namespaces[attrName.Substring(0, colon)] == RdfNs) datatype = value;
             }
             return new Open(name, namespaces, datatype);
         }

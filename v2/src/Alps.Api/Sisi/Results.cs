@@ -10,22 +10,27 @@ namespace Alps.Api.Sisi
     /// <summary>Settings of a SiSi run, with the defaults of the Visio add-in. Immutable: the <c>With...</c> methods return changed copies.</summary>
     public sealed class SiSiSettings : IEquatable<SiSiSettings>
     {
-        private SiSiSettings(int maxRecursionDepth, double sigmasForMinMax, bool useAbsoluteMinMax, double warningLevelForPathChances)
+        /// <summary>The default of <see cref="MaxPathSteps"/>; the largest real models known need about 16,000 at depth 5.</summary>
+        public const int DefaultMaxPathSteps = 200_000;
+
+        private SiSiSettings(int maxRecursionDepth, double sigmasForMinMax, bool useAbsoluteMinMax, double warningLevelForPathChances,
+            int maxPathSteps)
         {
             MaxRecursionDepth = maxRecursionDepth;
             SigmasForMinMax = sigmasForMinMax;
             UseAbsoluteMinMax = useAbsoluteMinMax;
             WarningLevelForPathChances = warningLevelForPathChances;
+            MaxPathSteps = maxPathSteps;
         }
 
         /// <summary>The add-in's defaults: recursion depth 3, 6 sigmas, absolute min/max, warning below 90%.</summary>
-        public static SiSiSettings Defaults() => new SiSiSettings(3, 6, true, 0.9);
+        public static SiSiSettings Defaults() => new SiSiSettings(3, 6, true, 0.9, DefaultMaxPathSteps);
 
         /// <summary>
         /// The settings of the Visio add-in's Model Check button: depth 2, 1 sigma, absolute min/max, warning below 90%.
         /// Its times are not meant to be read, only its findings (see <see cref="ModelCheck"/>).
         /// </summary>
-        public static SiSiSettings ModelCheck() => new SiSiSettings(2, 1, true, 0.9);
+        public static SiSiSettings ModelCheck() => new SiSiSettings(2, 1, true, 0.9, DefaultMaxPathSteps);
 
         /// <summary>How often one state may occur on one path before the path is cut off (loops).</summary>
         public int MaxRecursionDepth { get; }
@@ -39,26 +44,37 @@ namespace Alps.Api.Sisi
         /// <summary>Report a subject whose chances to reach an end state add up to less.</summary>
         public double WarningLevelForPathChances { get; }
 
+        /// <summary>
+        /// How many steps (states as visited on one path) all paths of a run may have together. Their number can double
+        /// with every choice, so without a limit a small model could use up the memory; a behavior beyond the limit is
+        /// reported and not simulated.
+        /// </summary>
+        public int MaxPathSteps { get; }
+
         /// <summary>These settings with another recursion depth.</summary>
         public SiSiSettings WithMaxRecursionDepth(int depth) =>
-            new SiSiSettings(depth, SigmasForMinMax, UseAbsoluteMinMax, WarningLevelForPathChances);
+            new SiSiSettings(depth, SigmasForMinMax, UseAbsoluteMinMax, WarningLevelForPathChances, MaxPathSteps);
 
         /// <summary>These settings with absolute (true) or chance-weighted (false) min/max.</summary>
         public SiSiSettings WithAbsoluteMinMax(bool absolute) =>
-            new SiSiSettings(MaxRecursionDepth, SigmasForMinMax, absolute, WarningLevelForPathChances);
+            new SiSiSettings(MaxRecursionDepth, SigmasForMinMax, absolute, WarningLevelForPathChances, MaxPathSteps);
 
         /// <summary>These settings with another number of standard deviations for missing min and max.</summary>
         public SiSiSettings WithSigmasForMinMax(double sigmas) =>
-            new SiSiSettings(MaxRecursionDepth, sigmas, UseAbsoluteMinMax, WarningLevelForPathChances);
+            new SiSiSettings(MaxRecursionDepth, sigmas, UseAbsoluteMinMax, WarningLevelForPathChances, MaxPathSteps);
 
         /// <summary>These settings with another warning level for the sum of the end state chances.</summary>
         public SiSiSettings WithWarningLevelForPathChances(double level) =>
-            new SiSiSettings(MaxRecursionDepth, SigmasForMinMax, UseAbsoluteMinMax, level);
+            new SiSiSettings(MaxRecursionDepth, SigmasForMinMax, UseAbsoluteMinMax, level, MaxPathSteps);
+
+        /// <summary>These settings with another limit of path steps; more need more memory (roughly 1 GB per million).</summary>
+        public SiSiSettings WithMaxPathSteps(int steps) =>
+            new SiSiSettings(MaxRecursionDepth, SigmasForMinMax, UseAbsoluteMinMax, WarningLevelForPathChances, steps);
 
         /// <summary>Settings are equal when all their values are.</summary>
         public bool Equals(SiSiSettings? other) => other is not null && other.MaxRecursionDepth == MaxRecursionDepth
             && other.SigmasForMinMax.Equals(SigmasForMinMax) && other.UseAbsoluteMinMax == UseAbsoluteMinMax
-            && other.WarningLevelForPathChances.Equals(WarningLevelForPathChances);
+            && other.WarningLevelForPathChances.Equals(WarningLevelForPathChances) && other.MaxPathSteps == MaxPathSteps;
 
         /// <inheritdoc />
         public override bool Equals(object? obj) => Equals(obj as SiSiSettings);
@@ -68,7 +84,8 @@ namespace Alps.Api.Sisi
 
         /// <summary>A description of the settings.</summary>
         public override string ToString() => $"SiSiSettings[maxRecursionDepth={MaxRecursionDepth}, sigmasForMinMax={JavaMath.DoubleToString(SigmasForMinMax)},"
-            + $" useAbsoluteMinMax={(UseAbsoluteMinMax ? "true" : "false")}, warningLevelForPathChances={JavaMath.DoubleToString(WarningLevelForPathChances)}]";
+            + $" useAbsoluteMinMax={(UseAbsoluteMinMax ? "true" : "false")}, warningLevelForPathChances={JavaMath.DoubleToString(WarningLevelForPathChances)},"
+            + $" maxPathSteps={MaxPathSteps.ToString(CultureInfo.InvariantCulture)}]";
     }
 
     /// <summary>

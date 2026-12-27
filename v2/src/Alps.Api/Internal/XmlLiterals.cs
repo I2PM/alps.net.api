@@ -88,7 +88,7 @@ namespace Alps.Api.Internal
             var lineStarts = LineStarts(text, start);
             var settings = new XmlReaderSettings
             {
-                DtdProcessing = DtdProcessing.Parse,
+                DtdProcessing = DtdProcessing.Prohibit,
                 XmlResolver = null,
                 IgnoreComments = false,
                 IgnoreProcessingInstructions = false,
@@ -113,7 +113,7 @@ namespace Alps.Api.Internal
                 if (contentFrom < 0) return false;
                 var depth = reader.Depth;
                 var value = new StringBuilder();
-                var rendered = new List<Dictionary<string, string>> { new Dictionary<string, string>(StringComparer.Ordinal) };
+                var rendered = new List<XmlScope> { new XmlScope() };
                 while (reader.Read() && !(reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth))
                 {
                     Write(reader, value, rendered);
@@ -127,14 +127,14 @@ namespace Alps.Api.Internal
             return true;
         }
 
-        private static void Write(XmlReader reader, StringBuilder out_, List<Dictionary<string, string>> rendered)
+        private static void Write(XmlReader reader, StringBuilder out_, List<XmlScope> rendered)
         {
             switch (reader.NodeType)
             {
                 case XmlNodeType.Element:
                     var empty = reader.IsEmptyElement;
                     var name = reader.Name;
-                    var scope = new Dictionary<string, string>(rendered[rendered.Count - 1], StringComparer.Ordinal);
+                    var scope = new XmlScope(rendered[rendered.Count - 1]);
                     var used = new SortedDictionary<string, string>(StringComparer.Ordinal) { [reader.Prefix] = reader.NamespaceURI };
                     var attributes = new List<(string Name, string Value)>();
                     while (reader.MoveToNextAttribute())
@@ -147,9 +147,8 @@ namespace Alps.Api.Internal
                     out_.Append('<').Append(name);
                     foreach (var u in used)
                     {
-                        scope.TryGetValue(u.Key, out var known);
-                        if (string.Equals(known ?? "", u.Value, StringComparison.Ordinal)) continue;
-                        scope[u.Key] = u.Value;
+                        if (string.Equals(scope[u.Key] ?? "", u.Value, StringComparison.Ordinal)) continue;
+                        scope.Bind(u.Key, u.Value);
                         if (u.Value.Length == 0) continue;
                         out_.Append(" xmlns").Append(u.Key.Length > 0 ? ":" + u.Key : "").Append("=\"").Append(u.Value).Append('"');
                     }

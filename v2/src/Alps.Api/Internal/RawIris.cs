@@ -16,10 +16,10 @@ namespace Alps.Api.Internal
     /// </summary>
     internal sealed class RawIris
     {
-        // <...> in Turtle (with \u and \U escapes); attribute values in RDF/XML
-        private static readonly Regex TurtleIri = new Regex(@"<((?:[^<>""{}|^`\\\x00-\x20]|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})*)>");
-        private static readonly Regex TurtleBase = new Regex(@"(?:@base|(?<![\w:])BASE)\s*<([^<>\s]*)>", RegexOptions.IgnoreCase);
-        private static readonly Regex XmlAttribute = new Regex(@"([\w.:-]+)\s*=\s*(?:""([^""<]*)""|'([^'<]*)')");
+        // <...> in Turtle (with \u and \U escapes); attribute values in RDF/XML (names are only tried from their start:
+        // else a long text without '=' would take quadratic time)
+        private static readonly Regex TurtleIri = new Regex(@"^<((?:[^<>""{}|^`\\\x00-\x20]|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})*)>\z");
+        private static readonly Regex XmlAttribute = new Regex(@"(?<![\w.:-])([\w.:-]+)\s*=\s*(?:""([^""<]*)""|'([^'<]*)')");
         private static readonly Regex XmlReference = new Regex(@"&(#x[0-9A-Fa-f]+|#[0-9]+|amp|lt|gt|quot|apos);");
         private static readonly Regex Uric = new Regex(@"^(?:([A-Za-z][A-Za-z0-9+.-]*):)?(?://([^/?#]*))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?$", RegexOptions.Singleline);
 
@@ -28,39 +28,81 @@ namespace Alps.Api.Internal
 
         // namespaces (written IRIs ending in '#' or '/') that dotNetRDF writes differently: prefixed names and XML
         // element names are the namespace's form followed by the local name as written
-        private readonly List<KeyValuePair<string, string>> namespaces = new List<KeyValuePair<string, string>>();
+        private readonly List<Namespace> namespaces = new List<Namespace>();
 
         private RawIris()
         {
         }
 
-        /// <summary>The IRIs written in a Turtle or RDF/XML text, resolved against the base and the bases the text sets.</summary>
+        /// <summary>The IRIs written in a Turtle or RDF/XML text, each resolved against the base in force where it is.</summary>
         public static RawIris Of(string text, RdfFormat format, string baseIri)
         {
             var result = new RawIris();
-            var references = new List<string>();
-            var bases = new List<string> { baseIri };
-            if (format == RdfFormat.Turtle)
+            if (format == RdfFormat.Turtle) result.AddTurtle(text, baseIri);
+            else result.AddXml(text, baseIri);
+            result.LinkNamespaces();
+            return result;
+        }
+
+        private void AddTurtle(string text, string baseIri)
+        {
+            for (var i = 0; i < text.Length; i++)
             {
-                foreach (Match m in TurtleIri.Matches(text)) references.Add(UnescapeTurtle(m.Groups[1].Value));
-                foreach (Match m in TurtleBase.Matches(text)) bases.Add(Resolve(baseIri, UnescapeTurtle(m.Groups[1].Value)));
-            }
-            else
-            {
-                foreach (Match m in XmlAttribute.Matches(text))
+                var c = text[i];
+                if (c == '\\') i++;
+                else if (c == '#') i = DocumentLimits.After(text, "\n", i) - 1;
+                else if (c == '"' || c == '\'') i = DocumentLimits.TurtleStringEnd(text, i) - 1;
+                else if (c == '<' && !DocumentLimits.At(text, i, "<<"))
                 {
-                    var value = UnescapeXml(m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value);
-                    var name = m.Groups[1].Value;
-                    if (name == "ID" || name.EndsWith(":ID", StringComparison.Ordinal)) value = "#" + value;
-                    references.Add(value);
-                    if (name == "xml:base") bases.Add(Resolve(baseIri, value));
+                    var end = DocumentLimits.After(text, ">", i);
+                    var m = TurtleIri.Match(text.Substring(i, end - i));
+                    if (m.Success)
+                    {
+                        var iri = Resolve(baseIri, UnescapeTurtle(m.Groups[1].Value));
+                        Add(iri);
+                        if (IsAfterBase(text, i)) baseIri = iri;
+                    }
+                    i = end - 1;
                 }
             }
-            foreach (var reference in references)
+        }
+
+        /// <summary>Whether the IRI at <paramref name="i"/> follows <c>@base</c> or <c>BASE</c>.</summary>
+        private static bool IsAfterBase(string text, int i)
+        {
+            while (i > 0 && char.IsWhiteSpace(text[i - 1])) i--;
+            return i >= 4 && string.Compare(text, i - 4, "base", 0, 4, StringComparison.OrdinalIgnoreCase) == 0
+                && (i == 4 || text[i - 5] == '@' || !(char.IsLetterOrDigit(text[i - 5]) || text[i - 5] == '_' || text[i - 5] == ':'));
+        }
+
+        private void AddXml(string text, string baseIri)
+        {
+            var bases = new Stack<string>(); // of the open elements
+            bases.Push(baseIri);
+            for (var i = text.IndexOf('<'); i >= 0 && i < text.Length; i = text.IndexOf('<', i))
             {
-                foreach (var b in bases) result.Add(Resolve(b, reference));
+                var end = DocumentLimits.MarkupEnd(text, i, out var isTag);
+                if (isTag && DocumentLimits.At(text, i, "</"))
+                {
+                    if (bases.Count > 1) bases.Pop();
+                }
+                else if (isTag)
+                {
+                    var current = bases.Peek();
+                    var references = new List<string>();
+                    foreach (Match m in XmlAttribute.Matches(text.Substring(i, end - i)))
+                    {
+                        var value = UnescapeXml(m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value);
+                        var name = m.Groups[1].Value;
+                        if (name == "ID" || name.EndsWith(":ID", StringComparison.Ordinal)) value = "#" + value;
+                        references.Add(value);
+                        if (name == "xml:base") current = Resolve(bases.Peek(), value);
+                    }
+                    foreach (var reference in references) Add(Resolve(current, reference));
+                    if (text[end - 2] != '/') bases.Push(current);
+                }
+                i = end;
             }
-            return result;
         }
 
         /// <summary>The IRI as Jena reads it, for an IRI as dotNetRDF gives it.</summary>
@@ -68,12 +110,50 @@ namespace Alps.Api.Internal
         {
             if (written.Contains(iri)) return iri;
             if (byDotNetForm.TryGetValue(iri, out var raw)) return raw ?? iri;
-            KeyValuePair<string, string>? best = null;
+            // The longest namespace the IRI starts with. In sorted order, the last one not after the IRI starts with it,
+            // too, and what both have in common shows which of its enclosing namespaces it is.
+            int lo = 0, hi = namespaces.Count;
+            while (lo < hi)
+            {
+                var mid = (lo + hi) >> 1;
+                if (string.CompareOrdinal(namespaces[mid].Form, iri) <= 0) lo = mid + 1;
+                else hi = mid;
+            }
+            if (lo == 0) return iri;
+            var ns = namespaces[lo - 1];
+            var common = 0;
+            while (common < ns.Form.Length && common < iri.Length && ns.Form[common] == iri[common]) common++;
+            while (ns != null && ns.Form.Length > common) ns = ns.Enclosing;
+            return ns == null ? iri : ns.Written + iri.Substring(ns.Form.Length);
+        }
+
+        /// <summary>Sorts the namespaces and links each to the longest other one it starts with.</summary>
+        private void LinkNamespaces()
+        {
+            namespaces.Sort((a, b) => string.CompareOrdinal(a.Form, b.Form));
+            Namespace? previous = null;
             foreach (var ns in namespaces)
             {
-                if (iri.StartsWith(ns.Key, StringComparison.Ordinal) && (best == null || ns.Key.Length > best.Value.Key.Length)) best = ns;
+                while (previous != null && !ns.Form.StartsWith(previous.Form, StringComparison.Ordinal)) previous = previous.Enclosing;
+                ns.Enclosing = previous;
+                previous = ns;
             }
-            return best == null ? iri : best.Value.Value + iri.Substring(best.Value.Key.Length);
+        }
+
+        private sealed class Namespace
+        {
+            public Namespace(string form, string written)
+            {
+                Form = form;
+                Written = written;
+            }
+
+            /// <summary>As dotNetRDF writes it.</summary>
+            public string Form { get; }
+
+            public string Written { get; }
+
+            public Namespace? Enclosing { get; set; }
         }
 
         private void Add(string iri)
@@ -100,7 +180,7 @@ namespace Alps.Api.Internal
                 byDotNetForm[dotNet] = iri;
                 if (iri.EndsWith("#", StringComparison.Ordinal) || iri.EndsWith("/", StringComparison.Ordinal))
                 {
-                    namespaces.Add(new KeyValuePair<string, string>(dotNet, iri));
+                    namespaces.Add(new Namespace(dotNet, iri));
                 }
             }
         }
@@ -169,31 +249,36 @@ namespace Alps.Api.Internal
         private static string RemoveDotSegments(string path)
         {
             if (path.IndexOf('.') < 0) return path;
-            var input = path;
-            var output = new StringBuilder(path.Length);
-            while (input.Length > 0)
+            var output = new char[path.Length + 1];
+            var n = 0;
+            var i = 0;
+            bool Rest(string s) => path.Length - i == s.Length && DocumentLimits.At(path, i, s);
+            while (i < path.Length)
             {
-                if (input.StartsWith("../", StringComparison.Ordinal)) input = input.Substring(3);
-                else if (input.StartsWith("./", StringComparison.Ordinal)) input = input.Substring(2);
-                else if (input.StartsWith("/./", StringComparison.Ordinal)) input = input.Substring(2);
-                else if (input == "/.") input = "/";
-                else if (input.StartsWith("/../", StringComparison.Ordinal) || input == "/..")
+                if (DocumentLimits.At(path, i, "../")) i += 3;
+                else if (DocumentLimits.At(path, i, "./") || DocumentLimits.At(path, i, "/./")) i += 2;
+                else if (Rest("/."))
                 {
-                    input = input == "/.." ? "/" : input.Substring(3);
-                    var s = output.ToString();
-                    var cut = s.LastIndexOf('/');
-                    output.Length = cut < 0 ? 0 : cut;
+                    output[n++] = '/';
+                    break;
                 }
-                else if (input == "." || input == "..") input = "";
+                else if (DocumentLimits.At(path, i, "/../") || Rest("/.."))
+                {
+                    while (n > 0 && output[--n] != '/')
+                    {
+                    }
+                    i += 3;
+                    if (i < path.Length) continue;
+                    output[n++] = '/';
+                }
+                else if (Rest(".") || Rest("..")) break;
                 else
                 {
-                    var next = input.IndexOf('/', input[0] == '/' ? 1 : 0);
-                    var segment = next < 0 ? input : input.Substring(0, next);
-                    output.Append(segment);
-                    input = next < 0 ? "" : input.Substring(next);
+                    do output[n++] = path[i++];
+                    while (i < path.Length && path[i] != '/');
                 }
             }
-            return output.ToString();
+            return new string(output, 0, n);
         }
 
         private static string UnescapeTurtle(string s)
@@ -205,7 +290,7 @@ namespace Alps.Api.Internal
                 if (s[i] == '\\' && i + 1 < s.Length && (s[i + 1] == 'u' || s[i + 1] == 'U'))
                 {
                     var n = s[i + 1] == 'u' ? 4 : 8;
-                    var code = long.Parse(s.Substring(i + 2, n), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                    var code = long.Parse(s.Substring(i + 2, n), NumberStyles.HexNumber, CultureInfo.InvariantCulture); // checked by TurtleIri
                     if (code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) return s; // not an IRI the parser reads
                     out_.Append(char.ConvertFromUtf32((int)code));
                     i += n + 1;

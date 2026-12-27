@@ -194,8 +194,10 @@ namespace Alps.Api.Sisi
 
         private static string Csv(string? s)
         {
-            if (s == null) return "";
-            if (s.IndexOf(';') >= 0 || s.IndexOf('"') >= 0 || s.IndexOf('\n') >= 0) return "\"" + s.Replace("\"", "\"\"") + "\"";
+            if (string.IsNullOrEmpty(s)) return "";
+            // a spreadsheet would run a text that starts like this as a formula; the apostrophe makes it a text
+            if ("=+-@\t\r".IndexOf(s![0]) >= 0) s = "'" + s;
+            if (s.IndexOfAny(new[] { ';', '"', '\n', '\r' }) >= 0) return "\"" + s.Replace("\"", "\"\"") + "\"";
             return s;
         }
 

@@ -16,7 +16,7 @@ namespace Alps.Api.Sisi
     {
         private static readonly Regex JavaWhitespace = new Regex("[ \t\n\u000b\f\r]+", RegexOptions.CultureInvariant);
         private static readonly Regex JavaDouble = new Regex(
-            "^[+-]?(NaN|Infinity|(([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?))[fFdD]?\\z", RegexOptions.CultureInvariant);
+            "^[+-]?(NaN|Infinity|(([0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?))[fFdD]?\\z", RegexOptions.CultureInvariant);
 
         /// <summary>String.trim(): removes characters up to U+0020 at both ends.</summary>
         public static string Trim(string s)
@@ -217,6 +217,13 @@ namespace Alps.Api.Sisi
             index[key] = keys.Count;
             keys.Add(key);
             values.Add(value);
+        }
+
+        public void Clear()
+        {
+            index.Clear();
+            keys.Clear();
+            values.Clear();
         }
 
         /// <summary>The value of a key, added first with <paramref name="create"/> if there is none.</summary>

@@ -1,45 +1,78 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2026-12-27)
 
-- New: the canonical Turtle form, `RdfFormat.CanonicalTurtle`, which every PASS library writes byte for byte the same
-  for the same model: one statement per line, sorted, fixed prefixes, blank node names computed from their content;
-  made for git diffs and merges (alps.conformance's FORMAT.md, `canonical.ttl`). Reading it is reading Turtle; no file
-  extension selects it. New: `doc.Save(path, format, options)` saves in a named format, whatever the file name.
-  New: `doc.ContentHash()`, the lowercase hexadecimal SHA-256 of the canonical form, equal for equal models in every
-  library. A document whose blank nodes do not form trees, or with a language tag Turtle cannot write (such as
-  `en_US`, possible from RDF/XML), is refused (`InvalidOperationException`; `Save` throws an `IOException` and leaves
-  the file as it was). There is no command line in C#; the Java, Python, TypeScript and Rust
-  libraries have one.
-- New: `PassMerge.ThreeWay(baseDocument, ours, theirs)`, a three-way merge of PASS models (`MergeResult` with
-  `Merged`, `Conflicts` and `IsClean`), with conflicts of the kinds `Value`, `Deleted` and `Invalid`
-  (`MergeConflict.Text` is the line all PASS libraries write; alps.conformance's FORMAT.md, merges). There is no
-  command line in C#; for git's merge driver use the `merge` command of the Java, Python, TypeScript or Rust library
-  (see the README).
-- New: `PassDocument.Open(location)` opens a model from where it is stored and `doc.Save()` writes it back, but never
-  over a change by someone else (`ConcurrentChangeException`); `doc.MergeWithStored()` combines both versions.
+Several people can work on one model now: models are opened from files or servers and saved back without overwriting
+the changes of others, merged, and kept in git. Released together with the libraries for Java, Python, TypeScript and
+Rust, which give the same results. No new dependencies
+(only newer versions of two that dotNetRDF brings along, see Security).
+
+New:
+
+- `PassDocument.Open(location)` opens a model from where it is stored and `doc.Save()` writes it back, but never over a
+  change by someone else (`ConcurrentChangeException`); `doc.MergeWithStored()` combines both versions.
   `doc.SaveAs(location)` moves the document; `doc.Location` and `doc.HasUnsavedChanges` tell where it is stored and
   whether it has changed. `IModelLocation` stands for the place: files (`ModelLocation.Of`, `ModelLocation.File`),
   servers, or own kinds of storage by implementing it.
-- New: models on a server. `PassDocument.Open("https://...")` works with triple stores that speak the SPARQL 1.1 Graph
-  Store Protocol (tested with Apache Jena Fuseki and Oxigraph) and with model files at any web address; `HttpLocation`
-  takes `ModelCredentials` for servers with a login. No new dependencies.
+- Models on a server: `PassDocument.Open("https://...")` works with triple stores that speak the SPARQL 1.1 Graph Store
+  Protocol (tested with Apache Jena Fuseki and Oxigraph) and with model files at any web address. `HttpLocation` takes
+  `ModelCredentials` for servers with a login.
+- `PassMerge.ThreeWay(baseDocument, ours, theirs)`, a three-way merge of PASS models (`MergeResult` with `Merged`,
+  `Conflicts` and `IsClean`) that reports conflicts of the kinds `Value`, `Deleted` and `Invalid`; `MergeConflict.Text`
+  is the line all PASS libraries write.
+- `RdfFormat.CanonicalTurtle`, a Turtle form that every PASS library writes byte for byte the same (one statement per
+  line, sorted, fixed prefixes, blank node names from their content), for git; and `doc.ContentHash()`, the lowercase
+  hexadecimal SHA-256 of that form, equal for equal models in every library. A document whose blank nodes do not form
+  trees, or with a language tag Turtle cannot write (such as `en_US`, possible from RDF/XML), has no such form and is
+  refused (`InvalidOperationException`; `Save` throws an `IOException` and leaves the file as it was).
+- `doc.Save(path, format, options)` saves to a file in a named format, whatever the file name.
+- `doc.ElementById<Subject>("Customer")` finds an element of a given kind by its ID, without a cast.
+- `Priority` can be set on behaviors and transitions.
+- `AlpsTerms`, the same constants as `Alps`, for code outside the namespace `Alps.Api`, where `Alps` means the
+  namespace (`Alps.hasSimpleSimDurationMeanValue` does not compile there).
+- Three tutorials: [Getting started](docs/GETTING_STARTED.md), [Working together](docs/WORKING_TOGETHER.md) and
+  [Checking and simulating](docs/CHECK_AND_SIMULATE.md). Tests keep their code and output up to date.
+
+There is no command line in C#; to convert files or as git's merge driver, use the one of the Java, Python, TypeScript
+or Rust library (see the README).
+
+Changed:
+
+- New layers and behaviors get a priority number, as the PASS tools write it: layers 1, 2, ... in the order they are
+  created in a process model (the highest existing number + 1), behaviors 1. Validation no longer reports
+  `layer-priority` and `behavior-priority` for models built with the library.
 - Saving in RDF/XML is refused (an error, nothing written), as in Java, if an IRI or literal has a character XML 1.0
   does not allow: U+0000-U+0008, U+000B, U+000C, U+000E-U+001F, U+FFFE, U+FFFF. Such a file could not be read back.
   The other formats still write it.
-- Fix: values of `rdf:parseType="Literal"` in RDF/XML (`rdf:XMLLiteral`) are read as Jena reads them: the content as
+- `RdfFormat` has a new member; a `switch` over it may need a case for it.
+
+Security (see [SECURITY.md](../SECURITY.md); the same in all PASS libraries):
+
+- JSON-LD that refers to an external context is refused by default, because loading it contacts an address the document
+  chooses. `LoadOptions.AllowRemoteContexts` allows it.
+- Limits for files made to do harm: how much XML entities may add, how deep a document may be nested, and how many path
+  steps SiSi calculates (`SiSiSettings.MaxPathSteps`). References to external or undefined XML entities make a document
+  unreadable; they used to be left out silently.
+- Fix: deeply nested documents, blank nodes nested thousands of levels deep, and subjects that extend each other in a
+  circle (in SiSi) ended the whole process, because .NET cannot catch a stack overflow.
+- Fix: long texts took quadratic time to load (20 seconds for 300 kB in RDF/XML, now a tenth of a second), and so did
+  long chains of classes and numbers with very many digits.
+- SiSi's CSV files: texts that a spreadsheet would run as a formula start with an apostrophe.
+- The package names the versions of AngleSharp (1.5.0) and System.Net.Http (4.3.4) that fix known vulnerabilities, as
+  dotNetRDF.Core 3.0.0 asks for older ones. It has a build for .NET Framework 4.7.2 now, so that projects there do not
+  get the package System.Net.Http, which .NET Framework brings itself.
+
+Fixed:
+
+- RDF/XML values with a CDATA section, comment or processing instruction between other text (`a<![CDATA[b]]>c`) are
+  read; dotNetRDF refused them. A document with anything after its root element is refused now, not cut off there.
+- Loading documents on several threads at once is safe: they shared a cache that was not made for it.
+- Values of `rdf:parseType="Literal"` in RDF/XML (`rdf:XMLLiteral`) are read as Jena reads them: the content as
   written, with its whitespace, without the `xmlns=""` that dotNetRDF added, namespace declarations where they are used,
   attributes sorted. dotNetRDF dropped the whitespace between elements. Found by the canonical form of
   alps.conformance's Example5.owl.
-- New: [Getting started](docs/GETTING_STARTED.md), a tutorial whose program and output a test keeps up to date.
-- The install instructions add the release folder as a package source, so the dependencies still come from nuget.org.
-- New: `doc.ElementById<Subject>("Customer")` finds an element of a given kind by its ID, without a cast.
-- New layers and behaviors get a priority number, as the PASS tools write it: layers 1, 2, ... in the order they are
-  created in a process model (the highest existing number + 1), behaviors 1. Validation no longer reports
-  `layer-priority` and `behavior-priority` for models built with the library. New: `Priority` can be set on behaviors
-  and transitions.
-- New: `AlpsTerms`, the same constants as `Alps`, for code outside the namespace `Alps.Api`, where `Alps` means the
-  namespace (`Alps.hasSimpleSimDurationMeanValue` does not compile there).
+- The install instructions add the release folder as a package source, with its full path, so the dependencies still
+  come from nuget.org and the folder is found from everywhere.
 
 ## 1.1.1 (2026-12-16)
 

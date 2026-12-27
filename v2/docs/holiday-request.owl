@@ -1,0 +1,303 @@
+<!-- The example model of the tutorial CHECK_AND_SIMULATE.md, with typical flaws of files from other tools. -->
+<rdf:RDF
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:pass="http://www.i2pm.net/standard-pass-ont#"
+    xmlns:owl="http://www.w3.org/2002/07/owl#"
+    xmlns:alps="http://www.imi.kit.edu/abstract-pass-ont#"
+    xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+    xmlns="http://example.org/holiday#"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema#" > 
+  <rdf:Description rdf:about="http://example.org/holiday#Decide">
+    <alps:hasSimpleSimDurationMeanValue rdf:datatype="http://www.w3.org/2001/XMLSchema#dayTimeDuration">PT2,5H</alps:hasSimpleSimDurationMeanValue>
+    <pass:hasModelComponentID>Decide</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#DoState"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#AwaitAnswer">
+    <pass:hasModelComponentID>AwaitAnswer</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#ReceiveState"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#Finished">
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#EndState"/>
+    <pass:hasModelComponentID>Finished</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#DoState"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#Approval">
+    <pass:hasModelComponentLabel xml:lang="en">Approval</pass:hasModelComponentLabel>
+    <pass:hasModelComponentID>Approval</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#MessageSpecification"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#SBD_Employee">
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#SubjectBaseBehavior"/>
+    <pass:contains rdf:resource="http://example.org/holiday#PlanHoliday"/>
+    <pass:hasEndState rdf:resource="http://example.org/holiday#PlanHoliday"/>
+    <pass:contains rdf:resource="http://example.org/holiday#RequestSent_condition"/>
+    <pass:contains rdf:resource="http://example.org/holiday#FormFilledIn"/>
+    <pass:contains rdf:resource="http://example.org/holiday#RequestSent"/>
+    <pass:contains rdf:resource="http://example.org/holiday#FillInForm"/>
+    <pass:contains rdf:resource="http://example.org/holiday#SendRequest"/>
+    <pass:contains rdf:resource="http://example.org/holiday#AwaitAnswer"/>
+    <pass:contains rdf:resource="http://example.org/holiday#ApprovalReceived_condition"/>
+    <pass:hasModelComponentID>SBD_Employee</pass:hasModelComponentID>
+    <pass:hasPriorityNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#positiveInteger">1</pass:hasPriorityNumber>
+    <pass:contains rdf:resource="http://example.org/holiday#ApprovalReceived"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#SendRejection">
+    <pass:hasModelComponentID>SendRejection</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#SendState"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#RequestReceived_condition">
+    <pass:requiresPerformedMessageExchange rdf:resource="http://example.org/holiday#Request_from_Employee_to_Manager"/>
+    <pass:requiresMessageSentFrom rdf:resource="http://example.org/holiday#Employee"/>
+    <pass:requiresReceptionOfMessage rdf:resource="http://example.org/holiday#Holiday Request"/>
+    <pass:hasModelComponentID>RequestReceived_condition</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#ReceiveTransitionCondition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday">
+    <owl:imports rdf:resource="http://www.imi.kit.edu/abstract-pass-ont"/>
+    <owl:imports rdf:resource="http://www.i2pm.net/standard-pass-ont"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#Ontology"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#SBD_Manager">
+    <pass:contains rdf:resource="http://example.org/holiday#Reject"/>
+    <pass:contains rdf:resource="http://example.org/holiday#RejectionSent"/>
+    <pass:contains rdf:resource="http://example.org/holiday#RejectionSent_condition"/>
+    <pass:contains rdf:resource="http://example.org/holiday#SendApproval"/>
+    <pass:contains rdf:resource="http://example.org/holiday#SendRejection"/>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#SubjectBaseBehavior"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+    <pass:contains rdf:resource="http://example.org/holiday#RequestReceived_condition"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Approve"/>
+    <pass:contains rdf:resource="http://example.org/holiday#RequestReceived"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Decide"/>
+    <pass:contains rdf:resource="http://example.org/holiday#AwaitRequest"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Finished"/>
+    <pass:hasPriorityNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#positiveInteger">1</pass:hasPriorityNumber>
+    <pass:contains rdf:resource="http://example.org/holiday#ApprovalSent"/>
+    <pass:hasModelComponentID>SBD_Manager</pass:hasModelComponentID>
+    <pass:contains rdf:resource="http://example.org/holiday#ApprovalSent_condition"/>
+    <pass:hasEndState rdf:resource="http://example.org/holiday#Finished"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#HolidayRequest">
+    <pass:contains rdf:resource="http://example.org/holiday#Rejection_from_Manager_to_Employee"/>
+    <pass:contains rdf:resource="http://example.org/holiday#SBD_Employee"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Approval"/>
+    <pass:contains rdf:resource="http://example.org/holiday#BaseLayer"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Holiday Request"/>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#PASSProcessModel"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Approval_from_Manager_to_Employee"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Employee"/>
+    <pass:contains rdf:resource="http://example.org/holiday#SBD_Manager"/>
+    <pass:hasModelComponentID>HolidayRequest</pass:hasModelComponentID>
+    <pass:contains rdf:resource="http://example.org/holiday#Manager"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Request_from_Employee_to_Manager"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Rejection"/>
+    <pass:hasModelComponentLabel xml:lang="en">Holiday request</pass:hasModelComponentLabel>
+    <pass:hasStartSubject rdf:resource="http://example.org/holiday#Employee"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#Approve">
+    <alps:hasSimpleSimChoiceChance rdf:datatype="http://www.w3.org/2001/XMLSchema#double">0.8</alps:hasSimpleSimChoiceChance>
+    <pass:hasModelComponentLabel xml:lang="en">yes</pass:hasModelComponentLabel>
+    <pass:hasTargetState rdf:resource="http://example.org/holiday#SendApproval"/>
+    <pass:hasSourceState rdf:resource="http://example.org/holiday#Decide"/>
+    <pass:hasModelComponentID>Approve</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#DoTransition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#RequestReceived">
+    <pass:hasTransitionCondition rdf:resource="http://example.org/holiday#RequestReceived_condition"/>
+    <pass:hasTargetState rdf:resource="http://example.org/holiday#Decide"/>
+    <pass:hasSourceState rdf:resource="http://example.org/holiday#AwaitRequest"/>
+    <pass:hasModelComponentID>RequestReceived</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#ReceiveTransition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#ApprovalSent">
+    <pass:hasTransitionCondition rdf:resource="http://example.org/holiday#ApprovalSent_condition"/>
+    <pass:hasTargetState rdf:resource="http://example.org/holiday#Finished"/>
+    <pass:hasSourceState rdf:resource="http://example.org/holiday#SendApproval"/>
+    <pass:hasModelComponentID>ApprovalSent</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#SendTransition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#SendApproval">
+    <pass:hasModelComponentID>SendApproval</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#SendState"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#RequestSent_condition">
+    <pass:requiresPerformedMessageExchange rdf:resource="http://example.org/holiday#Request_from_Employee_to_Manager"/>
+    <pass:requiresMessageSentTo rdf:resource="http://example.org/holiday#Manager"/>
+    <pass:requiresSendingOfMessage rdf:resource="http://example.org/holiday#Holiday Request"/>
+    <pass:hasModelComponentID>RequestSent_condition</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#SendTransitionCondition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#RequestSent">
+    <pass:hasTransitionCondition rdf:resource="http://example.org/holiday#RequestSent_condition"/>
+    <pass:hasTargetState rdf:resource="http://example.org/holiday#AwaitAnswer"/>
+    <pass:hasSourceState rdf:resource="http://example.org/holiday#SendRequest"/>
+    <pass:hasModelComponentID>RequestSent</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#SendTransition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#RejectionSent_condition">
+    <pass:requiresPerformedMessageExchange rdf:resource="http://example.org/holiday#Rejection_from_Manager_to_Employee"/>
+    <pass:requiresMessageSentTo rdf:resource="http://example.org/holiday#Employee"/>
+    <pass:requiresSendingOfMessage rdf:resource="http://example.org/holiday#Rejection"/>
+    <pass:hasModelComponentID>RejectionSent_condition</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#SendTransitionCondition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#Approval_from_Manager_to_Employee">
+    <pass:hasMessageType rdf:resource="http://example.org/holiday#Approval"/>
+    <pass:hasReceiver rdf:resource="http://example.org/holiday#Employee"/>
+    <pass:hasSender rdf:resource="http://example.org/holiday#Manager"/>
+    <pass:hasModelComponentID>Approval_from_Manager_to_Employee</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#MessageExchange"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#Rejection_from_Manager_to_Employee">
+    <pass:hasMessageType rdf:resource="http://example.org/holiday#Rejection"/>
+    <pass:hasReceiver rdf:resource="http://example.org/holiday#Employee"/>
+    <pass:hasSender rdf:resource="http://example.org/holiday#Manager"/>
+    <pass:hasModelComponentID>Rejection_from_Manager_to_Employee</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#MessageExchange"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#Manager">
+    <pass:containsBaseBehavior rdf:resource="http://example.org/holiday#SBD_Manager"/>
+    <pass:containsBehavior rdf:resource="http://example.org/holiday#SBD_Manager"/>
+    <pass:hasModelComponentLabel xml:lang="en">Manager</pass:hasModelComponentLabel>
+    <pass:hasModelComponentID>Manager</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#FullySpecifiedSubject"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#ApprovalSent_condition">
+    <pass:requiresPerformedMessageExchange rdf:resource="http://example.org/holiday#Approval_from_Manager_to_Employee"/>
+    <pass:requiresMessageSentTo rdf:resource="http://example.org/holiday#Employee"/>
+    <pass:requiresSendingOfMessage rdf:resource="http://example.org/holiday#Approval"/>
+    <pass:hasModelComponentID>ApprovalSent_condition</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#SendTransitionCondition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#ApprovalReceived">
+    <pass:hasTransitionCondition rdf:resource="http://example.org/holiday#ApprovalReceived_condition"/>
+    <pass:hasTargetState rdf:resource="http://example.org/holiday#PlanHoliday"/>
+    <pass:hasSourceState rdf:resource="http://example.org/holiday#AwaitAnswer"/>
+    <pass:hasModelComponentID>ApprovalReceived</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#ReceiveTransition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#FormFilledIn">
+    <pass:hasTargetState rdf:resource="http://example.org/holiday#SendRequest"/>
+    <pass:hasSourceState rdf:resource="http://example.org/holiday#FillInForm"/>
+    <pass:hasModelComponentID>FormFilledIn</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#DoTransition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#SendRequest">
+    <pass:hasModelComponentID>SendRequest</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#SendState"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#RejectionSent">
+    <pass:hasTransitionCondition rdf:resource="http://example.org/holiday#RejectionSent_condition"/>
+    <pass:hasTargetState rdf:resource="http://example.org/holiday#Finished"/>
+    <pass:hasSourceState rdf:resource="http://example.org/holiday#SendRejection"/>
+    <pass:hasModelComponentID>RejectionSent</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#SendTransition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#Request_from_Employee_to_Manager">
+    <pass:hasMessageType rdf:resource="http://example.org/holiday#Holiday Request"/>
+    <pass:hasReceiver rdf:resource="http://example.org/holiday#Manager"/>
+    <pass:hasSender rdf:resource="http://example.org/holiday#Employee"/>
+    <pass:hasModelComponentID>Request_from_Employee_to_Manager</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#MessageExchange"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#PlanHoliday">
+    <alps:hasSimpleSimDurationMeanValue rdf:datatype="http://www.w3.org/2001/XMLSchema#dayTimeDuration">PT1H</alps:hasSimpleSimDurationMeanValue>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#EndState"/>
+    <pass:hasModelComponentID>PlanHoliday</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#DoState"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#AwaitRequest">
+    <pass:isInitialStateOf rdf:resource="http://example.org/holiday#SBD_Manager"/>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#InitialStateOfBehavior"/>
+    <pass:hasModelComponentID>AwaitRequest</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#ReceiveState"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#Rejection">
+    <pass:hasModelComponentLabel xml:lang="en">Rejection</pass:hasModelComponentLabel>
+    <pass:hasModelComponentID>Rejection</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#MessageSpecification"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#FillInForm">
+    <alps:hasSimpleSimDurationMeanValue rdf:datatype="http://www.w3.org/2001/XMLSchema#dayTimeDuration">PT20M</alps:hasSimpleSimDurationMeanValue>
+    <pass:isInitialStateOf rdf:resource="http://example.org/holiday#SBD_Employee"/>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#InitialStateOfBehavior"/>
+    <pass:hasModelComponentID>FillInForm</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#DoState"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#Employee">
+    <pass:containsBaseBehavior rdf:resource="http://example.org/holiday#SBD_Employee"/>
+    <pass:containsBehavior rdf:resource="http://example.org/holiday#SBD_Employee"/>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#StartSubject"/>
+    <pass:hasModelComponentLabel xml:lang="en">Employee</pass:hasModelComponentLabel>
+    <pass:hasModelComponentID>Employee</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#FullySpecifiedSubject"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#Reject">
+    <alps:hasSimpleSimChoiceChance rdf:datatype="http://www.w3.org/2001/XMLSchema#double">0.2</alps:hasSimpleSimChoiceChance>
+    <pass:hasModelComponentLabel xml:lang="en">no</pass:hasModelComponentLabel>
+    <pass:hasTargetState rdf:resource="http://example.org/holiday#SendRejection"/>
+    <pass:hasSourceState rdf:resource="http://example.org/holiday#Decide"/>
+    <pass:hasModelComponentID>Reject</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#DoTransition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#Holiday Request">
+    <pass:hasModelComponentLabel xml:lang="en">Request</pass:hasModelComponentLabel>
+    <pass:hasModelComponentID>Request</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#MessageSpecification"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#ApprovalReceived_condition">
+    <pass:requiresPerformedMessageExchange rdf:resource="http://example.org/holiday#Approval_from_Manager_to_Employee"/>
+    <pass:requiresMessageSentFrom rdf:resource="http://example.org/holiday#Manager"/>
+    <pass:requiresReceptionOfMessage rdf:resource="http://example.org/holiday#Approval"/>
+    <pass:hasModelComponentID>ApprovalReceived_condition</pass:hasModelComponentID>
+    <rdf:type rdf:resource="http://www.i2pm.net/standard-pass-ont#ReceiveTransitionCondition"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="http://example.org/holiday#BaseLayer">
+    <pass:contains rdf:resource="http://example.org/holiday#Request_from_Employee_to_Manager"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Rejection_from_Manager_to_Employee"/>
+    <pass:contains rdf:resource="http://example.org/holiday#SBD_Manager"/>
+    <rdf:type rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#ModelLayer"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Manager"/>
+    <pass:contains rdf:resource="http://example.org/holiday#SBD_Employee"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Approval_from_Manager_to_Employee"/>
+    <pass:hasPriorityNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#positiveInteger">1</pass:hasPriorityNumber>
+    <pass:contains rdf:resource="http://example.org/holiday#Rejection"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Approval"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Holiday Request"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+    <pass:contains rdf:resource="http://example.org/holiday#Employee"/>
+    <pass:hasModelComponentID>BaseLayer</pass:hasModelComponentID>
+  </rdf:Description>
+</rdf:RDF>
