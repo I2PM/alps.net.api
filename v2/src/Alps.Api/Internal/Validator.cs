@@ -339,13 +339,13 @@ namespace Alps.Api.Internal
             var transitions = doc.Elements<Transition>();
             var sends = transitions.Where(t => t.Kind == TransitionKind.Send).ToList();
             var receives = transitions.Where(t => t.Kind == TransitionKind.Receive).ToList();
-            var sent = sends.Select(Communication.Of).Where(c => c != null).Select(c => c!).ToList();
-            var received = receives.Select(Communication.Of).Where(c => c != null).Select(c => c!).ToList();
+            var sent = sends.SelectMany(Communication.AllOf).ToList();
+            var received = receives.SelectMany(Communication.AllOf).ToList();
 
             foreach (var t in sends)
             {
                 var c = Communication.Of(t);
-                if (c != null && c.Partner.Behaviors.Count > 0 && !Matches(c.Partner, c.Subject, c.Message, received))
+                if (c != null && c.Partner.Behaviors.Count > 0 && !Matches(t, received))
                 {
                     Report(Check.Interaction, "send-without-receive", Severity.Warning, t, $"sends {Describe(c.Message)} to"
                         + $" {Describe(c.Partner)}, whose behaviors never receive it from {Describe(c.Subject)}");
@@ -354,7 +354,7 @@ namespace Alps.Api.Internal
             foreach (var t in receives)
             {
                 var c = Communication.Of(t);
-                if (c != null && c.Partner.Behaviors.Count > 0 && !Matches(c.Partner, c.Subject, c.Message, sent))
+                if (c != null && c.Partner.Behaviors.Count > 0 && !Matches(t, sent))
                 {
                     Report(Check.Interaction, "receive-without-send", Severity.Warning, t, $"receives {Describe(c.Message)} from"
                         + $" {Describe(c.Partner)}, whose behaviors never send it to {Describe(c.Subject)}");
@@ -446,6 +446,10 @@ namespace Alps.Api.Internal
             }
             return seen;
         }
+
+        /// <summary>Whether the partner of a transition has a transition for the same message with one of the transition's subjects.</summary>
+        private static bool Matches(Transition t, List<Communication> communications) =>
+            Communication.AllOf(t).Any(c => Matches(c.Partner, c.Subject, c.Message, communications));
 
         private static bool Matches(Subject subject, Subject partner, MessageSpecification message, List<Communication> communications) =>
             communications.Any(c => c.Message.Equals(message) && Same(c.Subject, subject) && Same(c.Partner, partner));
@@ -550,6 +554,16 @@ namespace Alps.Api.Internal
                 var partner = t.Partner;
                 var message = t.MessageType;
                 return subject != null && partner != null && message != null ? new Communication(subject, partner, message) : null;
+            }
+
+            /// <summary>The same for every subject that lists the behavior: an extension and the subject it extends may both do.</summary>
+            public static IEnumerable<Communication> AllOf(Transition t)
+            {
+                var behavior = t.Behavior;
+                var partner = t.Partner;
+                var message = t.MessageType;
+                if (behavior == null || partner == null || message == null) return Enumerable.Empty<Communication>();
+                return behavior.Owners().Select(s => new Communication(s, partner, message));
             }
         }
     }

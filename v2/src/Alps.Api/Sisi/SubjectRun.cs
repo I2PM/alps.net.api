@@ -237,9 +237,9 @@ namespace Alps.Api.Sisi
                 .Select(x => Names.NameOf(x.MessageType)), StringComparer.Ordinal);
             var receivedInSid = new OrderedSet<string>(Subject.IncomingMessageExchanges.Where(x => x.MessageType != null)
                 .Select(x => Names.NameOf(x.MessageType)), StringComparer.Ordinal);
-            var sentInSbd = new HashSet<string>(StringComparer.Ordinal);
-            var receivedInSbd = new HashSet<string>(StringComparer.Ordinal);
-            CollectMessagesInSbd(sentInSbd, receivedInSbd, new HashSet<SubjectRun>());
+            var sentInSbd = new HashSet<string>(MessagesSentInSbd, StringComparer.Ordinal);
+            var receivedInSbd = new HashSet<string>(MessagesReceivedInSbd, StringComparer.Ordinal);
+            CollectMessages(Behavior, sentInSbd, receivedInSbd, new HashSet<SubjectRun>());
             foreach (var m in sentInSid)
             {
                 if (!sentInSbd.Contains(m))
@@ -258,13 +258,23 @@ namespace Alps.Api.Sisi
             }
         }
 
-        private void CollectMessagesInSbd(HashSet<string> sent, HashSet<string> received, HashSet<SubjectRun> seen)
+        /// <summary>
+        /// The messages sent and received in the behaviors of this subject except the simulated one (guards and macros, for
+        /// example) and in those of the subjects extending it, read from the model: they may not be simulated yet, or never.
+        /// </summary>
+        private void CollectMessages(SubjectBehaviorSnapshot? simulated, HashSet<string> sent, HashSet<string> received, HashSet<SubjectRun> seen)
         {
             if (!seen.Add(this)) return;
-            RuntimeHelpers.EnsureSufficientExecutionStack();
-            foreach (var e in ExtendingSubjects) e.CollectMessagesInSbd(sent, received, seen);
-            foreach (var m in MessagesSentInSbd) sent.Add(m);
-            foreach (var m in MessagesReceivedInSbd) received.Add(m);
+            foreach (var b in Subject!.Behaviors)
+            {
+                if (ReferenceEquals(b, simulated)) continue;
+                foreach (var t in b.Transitions)
+                {
+                    if (t.IsSend) sent.Add(Names.NameOf(t.MessageType));
+                    if (t.IsReceive) received.Add(Names.NameOf(t.MessageType));
+                }
+            }
+            foreach (var e in ExtendingSubjects) e.CollectMessages(null, sent, received, seen);
         }
 
         // ------------------------------------------------------------------ registering paths

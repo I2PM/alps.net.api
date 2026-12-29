@@ -297,8 +297,11 @@ namespace Alps.Api
         /// <summary>The priority number, if the model states one.</summary>
         public int? Priority { get; }
 
-        /// <summary>The subject the behavior belongs to.</summary>
+        /// <summary>The subject the behavior belongs to (the extension, if the subject it extends lists the behavior too).</summary>
         public SubjectSnapshot? Subject { get; internal set; }
+
+        /// <summary>All subjects that list the behavior: an extension and the subject it extends may both do.</summary>
+        internal List<SubjectSnapshot> Owners { get; } = new List<SubjectSnapshot>();
 
         /// <summary>The states of the behavior.</summary>
         public IReadOnlyList<StateSnapshot> States { get; internal set; } = NoneOf<StateSnapshot>();
@@ -526,10 +529,10 @@ namespace Alps.Api
 
         private static IReadOnlyList<TransitionSnapshot> Counterparts(TransitionSnapshot t, Func<TransitionSnapshot, bool> kind)
         {
-            var own = t.Behavior?.Subject;
-            if (t.Partner == null || t.MessageType == null || own == null) return new List<TransitionSnapshot>();
+            var own = t.Behavior?.Owners;
+            if (t.Partner == null || t.MessageType == null || own == null || own.Count == 0) return new List<TransitionSnapshot>();
             return t.Partner.Behaviors.SelectMany(b => b.Transitions.Where(other => kind(other)
-                && ReferenceEquals(other.MessageType, t.MessageType) && (other.Partner == null || Same(other.Partner, own)))).ToList();
+                && ReferenceEquals(other.MessageType, t.MessageType) && (other.Partner == null || own.Any(s => Same(other.Partner, s))))).ToList();
         }
 
         private static bool Same(SubjectSnapshot a, SubjectSnapshot b) =>
@@ -569,6 +572,7 @@ namespace Alps.Api
             {
                 if (!Subjects.TryGetValue(s.Iri, out var snap)) continue;
                 snap.Behaviors = All(s.Behaviors, Behaviors);
+                foreach (var b in snap.Behaviors) b.Owners.Add(snap);
                 snap.BaseBehavior = One(s.BaseBehavior, Behaviors);
                 snap.IncomingMessageExchanges = All(s.IncomingMessageExchanges, Exchanges);
                 snap.OutgoingMessageExchanges = All(s.OutgoingMessageExchanges, Exchanges);

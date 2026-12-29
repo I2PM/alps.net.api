@@ -280,9 +280,33 @@ namespace Alps.Api
             }
         }
 
-        /// <summary>The subject the behavior belongs to.</summary>
-        public Subject? Subject => Union(ObjectsOf<Subject>(SP.belongsTo), SubjectsWith<Subject>(SP.containsBehavior),
-            SubjectsWith<Subject>(SP.containsBaseBehavior)).FirstOrDefault();
+        /// <summary>
+        /// The subject the behavior belongs to. Tools also list the behavior of an extension in the subject it extends,
+        /// for tools that only know standard PASS: it belongs to the extension then.
+        /// </summary>
+        public Subject? Subject
+        {
+            get
+            {
+                var owners = Owners();
+                if (owners.Count < 2) return owners.FirstOrDefault();
+                var extended = owners.Where(s => s.ExtendedSubject != null && !s.Equals(s.ExtendedSubject)).Select(s => s.ExtendedSubject!).ToList();
+                var outermost = owners.Where(s => !extended.Contains(s)).ToList();
+                if (outermost.Count == 0) outermost = owners.ToList(); // subjects extending each other
+                return outermost.FirstOrDefault(IsExtension) ?? outermost[0];
+            }
+        }
+
+        /// <summary>All subjects that list this behavior: an extension and the subject it extends may both do.</summary>
+        internal IReadOnlyList<Subject> Owners() => Union(ObjectsOf<Subject>(SP.belongsTo), SubjectsWith<Subject>(SP.containsBehavior),
+            SubjectsWith<Subject>(SP.containsBaseBehavior));
+
+        private static bool IsExtension(Subject s)
+        {
+            var kind = s.Kind;
+            return kind == SubjectKind.Extension || kind == SubjectKind.GuardExtension || kind == SubjectKind.MacroExtension
+                || s.ExtendedSubject != null;
+        }
 
         /// <summary>
         /// The priority number (hasPriorityNumber); setting writes an xsd:positiveInteger, replacing the previous one,
@@ -584,11 +608,15 @@ namespace Alps.Api
             var condition = ConditionOfType(send ? SP.SendTransitionCondition : SP.ReceiveTransitionCondition);
             condition.SetLink(send ? SP.requiresSendingOfMessage : SP.requiresReceptionOfMessage, message);
             condition.SetLink(send ? SP.requiresMessageSentTo : SP.requiresMessageSentFrom, partner);
-            var own = Behavior?.Subject;
+            var behavior = Behavior;
+            var own = behavior?.Subject;
             MessageExchange? exchange = null;
-            if (own != null && partner != null && message != null)
+            if (behavior != null && own != null && partner != null && message != null)
             {
-                exchange = send ? FindOrCreateExchange(own, partner, message) : FindOrCreateExchange(partner, own, message);
+                // a message exchange of another subject listing the behavior (the extended one) serves as well
+                exchange = new[] { own }.Concat(behavior.Owners())
+                    .Select(s => send ? FindExchange(s, partner, message) : FindExchange(partner, s, message)).FirstOrDefault(e => e != null)
+                    ?? (send ? CreateExchange(own, partner, message) : CreateExchange(partner, own, message));
             }
             condition.SetLink(SP.requiresPerformedMessageExchange, exchange);
         }
@@ -615,12 +643,11 @@ namespace Alps.Api
             return Document.View(condition.Iri);
         }
 
-        private MessageExchange FindOrCreateExchange(Subject sender, Subject receiver, MessageSpecification message)
+        private static MessageExchange? FindExchange(Subject sender, Subject receiver, MessageSpecification message) =>
+            sender.OutgoingMessageExchanges.FirstOrDefault(e => receiver.Equals(e.Receiver) && message.Equals(e.MessageType));
+
+        private MessageExchange CreateExchange(Subject sender, Subject receiver, MessageSpecification message)
         {
-            foreach (var e in sender.OutgoingMessageExchanges)
-            {
-                if (receiver.Equals(e.Receiver) && message.Equals(e.MessageType)) return e;
-            }
             // create it where the sending subject lives, preferring its layer over the whole model (a stable sort)
             var home = sender.Containers.Select((c, i) => (c, i)).OrderBy(x => x.c is ModelLayer ? 0 : 1).ThenBy(x => x.i)
                 .Select(x => x.c).OfType<InteractionContainer>().FirstOrDefault()

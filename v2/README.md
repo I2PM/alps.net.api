@@ -301,7 +301,7 @@ library.
 
 `tests/Alps.Api.Tests/ConformanceTests.cs` checks the library against the shared conformance suite,
 [alps.conformance](https://github.com/I2PM/alps.conformance) (found next to this repository or through
-`ALPS_CONFORMANCE`): for each of its 81 models how it reads, its load issues, its validation findings, its snapshot,
+`ALPS_CONFORMANCE`): for each of its 83 models how it reads, its load issues, its validation findings, its snapshot,
 its SiSi reports (`subjects.csv`, `end-states.csv`, `findings.csv`) and its model check (`model-check.json`, and
 `model-check-validated.json` with a reused validation), its canonical Turtle form and content hash, the
 statements and the canonical form every editing scenario saves, and the result and conflicts of every merge case. Every file of

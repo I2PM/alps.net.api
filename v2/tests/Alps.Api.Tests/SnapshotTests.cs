@@ -67,4 +67,32 @@ public class SnapshotTests
         Assert.AreEqual("PT2562047788015215H30M7.5S", DayTimeDuration.Parse("-PT-9223372036854775807.5S")?.ToString());
         Assert.AreEqual(DayTimeDuration.Parse("PT60M"), DayTimeDuration.Parse("PT1H"));
     }
+
+    /// <summary>Tools list the behavior of an extension in the extended subject too, for tools that only know standard PASS.</summary>
+    [TestMethod]
+    [DataRow("A_Guard")] // sorted before the shop
+    [DataRow("Z_Guard")] // and after it
+    public void BehaviorsListedTwiceBelongToTheExtension(string name)
+    {
+        var model = PassDocument.Create("http://example.org/twice").CreateProcessModel("M");
+        var customer = model.CreateSubject("Customer");
+        var shop = model.CreateSubject("Shop");
+        var order = model.CreateMessageSpecification("Order");
+        var c = customer.CreateBaseBehavior("SBD_Customer");
+        c.CreateTransition("Send", c.CreateState("C1", StateKind.Send), c.CreateState("C2", StateKind.Do)).SetMessage(shop, order);
+        var guard = model.CreateSubject(name, SubjectKind.GuardExtension);
+        guard.ExtendedSubject = shop;
+        var behavior = guard.CreateBehavior("SBD_Guard", BehaviorKind.Guard);
+        shop.AddRelated(StandardPass.containsBehavior, behavior);
+        Assert.AreEqual(guard, behavior.Subject);
+        Assert.AreEqual(behavior, shop.Behaviors.Single());
+
+        var receive = behavior.CreateTransition("Receive", behavior.CreateState("G1", StateKind.Receive), behavior.CreateState("G2", StateKind.Do));
+        receive.SetMessage(customer, order);
+        Assert.AreEqual(1, model.MessageExchanges.Count, "the exchange with the shop serves the guard too");
+        var snap = model.Snapshot();
+        var send = snap.MatchingSends(snap.Element<TransitionSnapshot>(receive.Iri)!).Single();
+        Assert.AreEqual("Send", send.Id);
+        Assert.AreEqual("Receive", snap.MatchingReceives(send).Single().Id);
+    }
 }

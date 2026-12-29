@@ -200,6 +200,15 @@ namespace Alps.Api.Sisi
                         + " entry points (state extensions with outgoing transitions), but its runtime is not"
                         + " meaningful. For a simulation, change the base behavior instead.");
                 }
+                if (s.Subject.Kind == SubjectKind.GuardExtension) continue;
+                foreach (var b in s.Subject.Behaviors)
+                {
+                    // guards of a guard extension are reported there, even if the extended subject lists them too
+                    if (b.Kind != BehaviorKind.Guard || !ReferenceEquals(b.Subject, s.Subject)) continue;
+                    guardFound = true;
+                    s.Finding(Severity.Note, null, $"Note: {Names.NameOf(b)} is a guard behavior of {s.Name}. Its runtime is not"
+                        + " part of the runtime of the subject.");
+                }
             }
             if (guardFound)
             {
