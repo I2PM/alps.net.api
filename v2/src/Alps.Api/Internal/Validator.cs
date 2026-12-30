@@ -159,7 +159,7 @@ namespace Alps.Api.Internal
             {
                 if (!q.Subject.IsIri || !InPassNamespace(q.Object) || DefinedClasses.Contains(q.Object.Value)) continue;
                 Report(Check.Structure, "unknown-class", Severity.Warning, q.Subject.Value, $"{DescribeIri(q.Subject.Value)}:"
-                    + $" is typed {Text.JenaLocalName(q.Object.Value)}, which Standard PASS 1.1.0 and ALPS 0.9.0 do not define (in the"
+                    + $" is typed {Text.JenaLocalName(q.Object.Value)}, which Standard PASS 1.1.0 and ALPS 0.9.1 do not define (in the"
                     + $" namespace <{Text.JenaNamespace(q.Object.Value)}>)");
             }
         }

@@ -596,7 +596,7 @@ namespace Alps.Api
         public const string SendTypeStandard = "http://www.i2pm.net/standard-pass-ont#SendTypeStandard";
     }
 
-    /// <summary>IRIs of the Abstract Layered PASS (ALPS) ontology (ALPS_ont_v_0.9.0.owl).</summary>
+    /// <summary>IRIs of the Abstract Layered PASS (ALPS) ontology (ALPS_ont_v_0.9.1.owl).</summary>
     public static class Alps
     {
         /// <summary>Namespace IRI.</summary>
@@ -679,6 +679,12 @@ namespace Alps.Api
         /// <summary>DC transition: when the data of the object meets the conditions, the object counts as being in the target state and its rules apply.</summary>
         public const string DataConditionPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#DataConditionPOLTransition";
 
+        /// <summary>A time transition that fires when a point in time (a deadline: date, optionally with time) is reached, independent of when the state it leaves was entered.</summary>
+        public const string DeadlineTimerTransition = "http://www.imi.kit.edu/abstract-pass-ont#DeadlineTimerTransition";
+
+        /// <summary>The condition of a deadline timer transition: the deadline (hasDeadline) is reached.</summary>
+        public const string DeadlineTimerTransitionCondition = "http://www.imi.kit.edu/abstract-pass-ont#DeadlineTimerTransitionCondition";
+
         /// <summary>An explicitly defined, named POL state.</summary>
         public const string DefinedPOLState = "http://www.imi.kit.edu/abstract-pass-ont#DefinedPOLState";
 
@@ -733,6 +739,9 @@ namespace Alps.Api
         /// <summary>A guard receive is a special receive state on an extension-(guard)-layer with higher priority.</summary>
         public const string GuardReceiveState = "http://www.imi.kit.edu/abstract-pass-ont#GuardReceiveState";
 
+        /// <summary>How a guard behavior that guards only individual states handles a message that would trigger it (the message of its guard receive state) while the subject is in a state that the guard does not guard.</summary>
+        public const string InactiveGuardTriggerHandlingStrategy = "http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandlingStrategy";
+
         /// <summary>The state in which the lifecycle of an object begins (one per lifecycle).</summary>
         public const string InitialPOLState = "http://www.imi.kit.edu/abstract-pass-ont#InitialPOLState";
 
@@ -784,6 +793,9 @@ namespace Alps.Api
         /// <summary><c>PrecedenceTransitionType</c></summary>
         public const string PrecedenceTransitionType = "http://www.imi.kit.edu/abstract-pass-ont#PrecedenceTransitionType";
 
+        /// <summary>A time transition condition whose time value (duration, frequency or deadline) is not fixed in the model but determined at runtime, e.g.</summary>
+        public const string RuntimeDeterminedTimeTransitionCondition = "http://www.imi.kit.edu/abstract-pass-ont#RuntimeDeterminedTimeTransitionCondition";
+
         /// <summary><c>Simple2DVisualizationPathPoint</c></summary>
         public const string Simple2DVisualizationPathPoint = "http://www.imi.kit.edu/abstract-pass-ont#Simple2DVisualizationPathPoint";
 
@@ -811,7 +823,7 @@ namespace Alps.Api
         /// <summary>IF A THEN B MUST COME An abstract transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed.</summary>
         public const string TriggerDoTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerDoTransition";
 
-        /// <summary>Declarative (ALPS) POL transition with the meaning of a TriggerTransitionType, applied to the lifecycle of the object: if the object was in the source state, it must also reach the target state; be...</summary>
+        /// <summary>Declarative (ALPS) POL transition with the meaning of a TriggerTransitionType, applied to the lifecycle of the object: if the object was in the source state, it must also reach the target state.</summary>
         public const string TriggerPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerPOLTransition";
 
         /// <summary>IF A THEN B MUST COME An abstract receive transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed.</summary>
@@ -845,6 +857,9 @@ namespace Alps.Api
 
         /// <summary><c>hasCommunicationRestriction</c></summary>
         public const string hasCommunicationRestriction = "http://www.imi.kit.edu/abstract-pass-ont#hasCommunicationRestriction";
+
+        /// <summary>For a guard behavior that guards only individual states (guardsState instead of guardsBehavior): what happens to a message that would trigger the guard while the subject is in a state that the guar...</summary>
+        public const string hasInactiveGuardTriggerHandling = "http://www.imi.kit.edu/abstract-pass-ont#hasInactiveGuardTriggerHandling";
 
         /// <summary><c>hasIncomingPOLTransition</c></summary>
         public const string hasIncomingPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#hasIncomingPOLTransition";
@@ -917,6 +932,9 @@ namespace Alps.Api
         /// <summary>The unit of a numeric data field (e.g.</summary>
         public const string hasDataUnit = "http://www.imi.kit.edu/abstract-pass-ont#hasDataUnit";
 
+        /// <summary>The point in time at which a deadline timer transition fires: a date (xsd:date) or a date with a time (xsd:dateTime).</summary>
+        public const string hasDeadline = "http://www.imi.kit.edu/abstract-pass-ont#hasDeadline";
+
         /// <summary>The default value of a data field, typed with the datatype of the field (therefore no range).</summary>
         public const string hasDefaultValue = "http://www.imi.kit.edu/abstract-pass-ont#hasDefaultValue";
 
@@ -946,6 +964,9 @@ namespace Alps.Api
 
         /// <summary><c>hasRelative2D_Width</c></summary>
         public const string hasRelative2D_Width = "http://www.imi.kit.edu/abstract-pass-ont#hasRelative2D_Width";
+
+        /// <summary>Name or description of the runtime value that determines the duration, frequency or deadline of a time transition, e.g.</summary>
+        public const string hasRuntimeTimeValue = "http://www.imi.kit.edu/abstract-pass-ont#hasRuntimeTimeValue";
 
         /// <summary>The simple 2d information is meant only as a bare minimum to arange subject and states on 2D plain in relative/normalized values [0.0&lt;value&lt;1]</summary>
         public const string hasSimpleRelative2DVisualisationDataProperty = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleRelative2DVisualisationDataProperty";
@@ -1039,11 +1060,19 @@ namespace Alps.Api
 
         /// <summary>True if the unary test applies to the number of elements of a list data field (count(field)) instead of its value.</summary>
         public const string testsElementCount = "http://www.imi.kit.edu/abstract-pass-ont#testsElementCount";
+
+        // ---------------------------------------------------------------- Named individuals
+
+        /// <summary>A message that would trigger the guard while it is inactive is discarded.</summary>
+        public const string InactiveGuardTriggerHandling_Drop = "http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandling-Drop";
+
+        /// <summary>A message that would trigger the guard while it is inactive stays in the input pool and triggers the guard as soon as the subject is in a guarded state again.</summary>
+        public const string InactiveGuardTriggerHandling_Keep = "http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandling-Keep";
     }
 
     /// <summary>
     /// The same as <see cref="Alps"/>, for code where <c>Alps</c> means the namespace <c>Alps</c>
-    /// (outside the namespace <c>Alps.Api</c>): IRIs of the Abstract Layered PASS (ALPS) ontology (ALPS_ont_v_0.9.0.owl).
+    /// (outside the namespace <c>Alps.Api</c>): IRIs of the Abstract Layered PASS (ALPS) ontology (ALPS_ont_v_0.9.1.owl).
     /// </summary>
     public static class AlpsTerms
     {
@@ -1127,6 +1156,12 @@ namespace Alps.Api
         /// <summary>DC transition: when the data of the object meets the conditions, the object counts as being in the target state and its rules apply.</summary>
         public const string DataConditionPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#DataConditionPOLTransition";
 
+        /// <summary>A time transition that fires when a point in time (a deadline: date, optionally with time) is reached, independent of when the state it leaves was entered.</summary>
+        public const string DeadlineTimerTransition = "http://www.imi.kit.edu/abstract-pass-ont#DeadlineTimerTransition";
+
+        /// <summary>The condition of a deadline timer transition: the deadline (hasDeadline) is reached.</summary>
+        public const string DeadlineTimerTransitionCondition = "http://www.imi.kit.edu/abstract-pass-ont#DeadlineTimerTransitionCondition";
+
         /// <summary>An explicitly defined, named POL state.</summary>
         public const string DefinedPOLState = "http://www.imi.kit.edu/abstract-pass-ont#DefinedPOLState";
 
@@ -1181,6 +1216,9 @@ namespace Alps.Api
         /// <summary>A guard receive is a special receive state on an extension-(guard)-layer with higher priority.</summary>
         public const string GuardReceiveState = "http://www.imi.kit.edu/abstract-pass-ont#GuardReceiveState";
 
+        /// <summary>How a guard behavior that guards only individual states handles a message that would trigger it (the message of its guard receive state) while the subject is in a state that the guard does not guard.</summary>
+        public const string InactiveGuardTriggerHandlingStrategy = "http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandlingStrategy";
+
         /// <summary>The state in which the lifecycle of an object begins (one per lifecycle).</summary>
         public const string InitialPOLState = "http://www.imi.kit.edu/abstract-pass-ont#InitialPOLState";
 
@@ -1232,6 +1270,9 @@ namespace Alps.Api
         /// <summary><c>PrecedenceTransitionType</c></summary>
         public const string PrecedenceTransitionType = "http://www.imi.kit.edu/abstract-pass-ont#PrecedenceTransitionType";
 
+        /// <summary>A time transition condition whose time value (duration, frequency or deadline) is not fixed in the model but determined at runtime, e.g.</summary>
+        public const string RuntimeDeterminedTimeTransitionCondition = "http://www.imi.kit.edu/abstract-pass-ont#RuntimeDeterminedTimeTransitionCondition";
+
         /// <summary><c>Simple2DVisualizationPathPoint</c></summary>
         public const string Simple2DVisualizationPathPoint = "http://www.imi.kit.edu/abstract-pass-ont#Simple2DVisualizationPathPoint";
 
@@ -1259,7 +1300,7 @@ namespace Alps.Api
         /// <summary>IF A THEN B MUST COME An abstract transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed.</summary>
         public const string TriggerDoTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerDoTransition";
 
-        /// <summary>Declarative (ALPS) POL transition with the meaning of a TriggerTransitionType, applied to the lifecycle of the object: if the object was in the source state, it must also reach the target state; be...</summary>
+        /// <summary>Declarative (ALPS) POL transition with the meaning of a TriggerTransitionType, applied to the lifecycle of the object: if the object was in the source state, it must also reach the target state.</summary>
         public const string TriggerPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerPOLTransition";
 
         /// <summary>IF A THEN B MUST COME An abstract receive transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed.</summary>
@@ -1293,6 +1334,9 @@ namespace Alps.Api
 
         /// <summary><c>hasCommunicationRestriction</c></summary>
         public const string hasCommunicationRestriction = "http://www.imi.kit.edu/abstract-pass-ont#hasCommunicationRestriction";
+
+        /// <summary>For a guard behavior that guards only individual states (guardsState instead of guardsBehavior): what happens to a message that would trigger the guard while the subject is in a state that the guar...</summary>
+        public const string hasInactiveGuardTriggerHandling = "http://www.imi.kit.edu/abstract-pass-ont#hasInactiveGuardTriggerHandling";
 
         /// <summary><c>hasIncomingPOLTransition</c></summary>
         public const string hasIncomingPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#hasIncomingPOLTransition";
@@ -1365,6 +1409,9 @@ namespace Alps.Api
         /// <summary>The unit of a numeric data field (e.g.</summary>
         public const string hasDataUnit = "http://www.imi.kit.edu/abstract-pass-ont#hasDataUnit";
 
+        /// <summary>The point in time at which a deadline timer transition fires: a date (xsd:date) or a date with a time (xsd:dateTime).</summary>
+        public const string hasDeadline = "http://www.imi.kit.edu/abstract-pass-ont#hasDeadline";
+
         /// <summary>The default value of a data field, typed with the datatype of the field (therefore no range).</summary>
         public const string hasDefaultValue = "http://www.imi.kit.edu/abstract-pass-ont#hasDefaultValue";
 
@@ -1394,6 +1441,9 @@ namespace Alps.Api
 
         /// <summary><c>hasRelative2D_Width</c></summary>
         public const string hasRelative2D_Width = "http://www.imi.kit.edu/abstract-pass-ont#hasRelative2D_Width";
+
+        /// <summary>Name or description of the runtime value that determines the duration, frequency or deadline of a time transition, e.g.</summary>
+        public const string hasRuntimeTimeValue = "http://www.imi.kit.edu/abstract-pass-ont#hasRuntimeTimeValue";
 
         /// <summary>The simple 2d information is meant only as a bare minimum to arange subject and states on 2D plain in relative/normalized values [0.0&lt;value&lt;1]</summary>
         public const string hasSimpleRelative2DVisualisationDataProperty = "http://www.imi.kit.edu/abstract-pass-ont#hasSimpleRelative2DVisualisationDataProperty";
@@ -1487,5 +1537,13 @@ namespace Alps.Api
 
         /// <summary>True if the unary test applies to the number of elements of a list data field (count(field)) instead of its value.</summary>
         public const string testsElementCount = "http://www.imi.kit.edu/abstract-pass-ont#testsElementCount";
+
+        // ---------------------------------------------------------------- Named individuals
+
+        /// <summary>A message that would trigger the guard while it is inactive is discarded.</summary>
+        public const string InactiveGuardTriggerHandling_Drop = "http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandling-Drop";
+
+        /// <summary>A message that would trigger the guard while it is inactive stays in the input pool and triggers the guard as soon as the subject is in a guarded state again.</summary>
+        public const string InactiveGuardTriggerHandling_Keep = "http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandling-Keep";
     }
 }

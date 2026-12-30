@@ -8,7 +8,7 @@ counterpart of [alps.java.api](https://github.com/I2PM/alps.java.api),
 [alps.typescript.api](https://github.com/I2PM/alps.typescript.api) and
 [alps.rust.api](https://github.com/I2PM/alps.rust.api), built on [dotNetRDF](https://dotnetrdf.org/).
 
-> **Version 1.2.0**. It implements Standard PASS 1.1.0 and ALPS 0.9.0, and is released together with alps.java.api
+> **Version 1.2.0**. It implements Standard PASS 1.1.0 and ALPS 0.9.0 (unreleased changes: 0.9.1), and is released together with alps.java.api
 > 1.2.0, whose results it gives on the shared conformance suite. See
 > [CHANGELOG.md](https://github.com/I2PM/alps.net.api/blob/main/v2/CHANGELOG.md).
 
@@ -133,7 +133,7 @@ SiSi's `Severity` (`Note`, `Warning`, `Error`) is a different type than the vali
   not allow (control characters other than tab, line feed and carriage return; U+FFFE, U+FFFF).
 - Typed views for process models, layers, subjects, behaviors, states, transitions, conditions, message
   specifications and message exchanges, with kinds (enums) instead of a class per ontology class.
-- Reading through inference over the Standard PASS 1.1.0 and ALPS 0.9.0 ontologies (class and property
+- Reading through inference over the Standard PASS 1.1.0 and ALPS 0.9.1 ontologies (class and property
   hierarchies, inverse properties), so links read from both ends.
 - Editing that keeps the model consistent and writes what the PASS tools write; cascading delete.
 - Tolerant loading: invalid IRIs are repaired the same way as in the other libraries and reported, or refused with

@@ -11,9 +11,9 @@
      xmlns:swrlb="http://www.w3.org/2003/11/swrlb#"
      xmlns:abstract-pass-ont="http://www.imi.kit.edu/abstract-pass-ont#">
     <owl:Ontology rdf:about="http://www.imi.kit.edu/abstract-pass-ont">
-        <owl:versionIRI rdf:resource="http://www.imi.kit.edu/abstract-pass-ont/0.9.0"/>
+        <owl:versionIRI rdf:resource="http://www.imi.kit.edu/abstract-pass-ont/0.9.1"/>
         <owl:imports rdf:resource="http://www.i2pm.net/standard-pass-ont/1.1.0"/>
-        <owl:versionInfo>v 0.9.0 2026/10/29 MaEl - Passive Object Lifecycle Diagrams (POLD), element categories (hasCategoryDefinition)</owl:versionInfo>
+        <owl:versionInfo>v 0.9.1 2026/12/30 MaEl - new since 0.9.0: 2026/12/08 guards restricted to states: hasInactiveGuardTriggerHandling; 2026/12/16 deadline timer transitions and runtime-determined time values: DeadlineTimerTransition(Condition), hasDeadline, RuntimeDeterminedTimeTransitionCondition, hasRuntimeTimeValue, refersToDataField also for them; 2026/12/28 implements also for messages (MessageSpecification); 2026/12/29 implements / isImplementedBy also for POLState and POLTransition; 2026/12/30 additionalGuardsAllowed; trigger transitions no longer say that the origin must come before the target (that is the meaning of the precedence transitions). v 0.9.0 2026/10/29 MaEl - Passive Object Lifecycle Diagrams (POLD), element categories (hasCategoryDefinition)</owl:versionInfo>
     </owl:Ontology>
     
 
@@ -231,6 +231,18 @@
     
 
 
+    <!-- http://www.imi.kit.edu/abstract-pass-ont#hasInactiveGuardTriggerHandling -->
+
+    <owl:ObjectProperty rdf:about="http://www.imi.kit.edu/abstract-pass-ont#hasInactiveGuardTriggerHandling">
+        <rdfs:subPropertyOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#ALPSObjectProperty"/>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://www.i2pm.net/standard-pass-ont#GuardBehavior"/>
+        <rdfs:range rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandlingStrategy"/>
+        <rdfs:comment xml:lang="en">For a guard behavior that guards only individual states (guardsState instead of guardsBehavior): what happens to a message that would trigger the guard while the subject is in a state that the guard does not guard. Without this property InactiveGuardTriggerHandling-Drop is assumed.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
     <!-- http://www.imi.kit.edu/abstract-pass-ont#hasIncomingPOLTransition -->
 
     <owl:ObjectProperty rdf:about="http://www.imi.kit.edu/abstract-pass-ont#hasIncomingPOLTransition">
@@ -339,24 +351,30 @@
         <rdfs:domain>
             <owl:Class>
                 <owl:unionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#MessageSpecification"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#PASSProcessModel"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#State"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#Subject"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#SubjectBehavior"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#Transition"/>
                     <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#ModelLayer"/>
+                    <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#POLState"/>
+                    <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#POLTransition"/>
                 </owl:unionOf>
             </owl:Class>
         </rdfs:domain>
         <rdfs:range>
             <owl:Class>
                 <owl:unionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#MessageSpecification"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#PASSProcessModel"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#State"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#Subject"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#SubjectBehavior"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#Transition"/>
                     <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#ModelLayer"/>
+                    <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#POLState"/>
+                    <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#POLTransition"/>
                 </owl:unionOf>
             </owl:Class>
         </rdfs:range>
@@ -364,6 +382,7 @@
 
 e.g. a state can be said to implement one or more abstract states
 a subject containing can be specified to implement all abstract behavior definitions of an &quot;abstract subject&quot;</rdfs:comment>
+        <rdfs:comment xml:lang="en">A message (MessageSpecification) implements the messages of a specification that it stands for; their names may differ. In contrast, rdfs:subClassOf between messages says that a message is a special kind of another one (and that its payload has all data fields of the other one).</rdfs:comment>
     </owl:ObjectProperty>
     
 
@@ -385,24 +404,30 @@ a subject containing can be specified to implement all abstract behavior definit
         <rdfs:domain>
             <owl:Class>
                 <owl:unionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#MessageSpecification"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#PASSProcessModel"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#State"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#Subject"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#SubjectBehavior"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#Transition"/>
                     <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#ModelLayer"/>
+                    <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#POLState"/>
+                    <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#POLTransition"/>
                 </owl:unionOf>
             </owl:Class>
         </rdfs:domain>
         <rdfs:range>
             <owl:Class>
                 <owl:unionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#MessageSpecification"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#PASSProcessModel"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#State"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#Subject"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#SubjectBehavior"/>
                     <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#Transition"/>
                     <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#ModelLayer"/>
+                    <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#POLState"/>
+                    <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#POLTransition"/>
                 </owl:unionOf>
             </owl:Class>
         </rdfs:range>
@@ -414,8 +439,16 @@ a subject containing can be specified to implement all abstract behavior definit
 
     <owl:ObjectProperty rdf:about="http://www.imi.kit.edu/abstract-pass-ont#refersToDataField">
         <rdfs:subPropertyOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#POLDObjectProperty"/>
-        <rdfs:domain rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#POLStateConstraint"/>
+        <rdfs:domain>
+            <owl:Class>
+                <owl:unionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#POLStateConstraint"/>
+                    <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#RuntimeDeterminedTimeTransitionCondition"/>
+                </owl:unionOf>
+            </owl:Class>
+        </rdfs:domain>
         <rdfs:comment xml:lang="en">The data field a condition row tests: the IRI of the data field&apos;s data property in the data type (punned as an individual).</rdfs:comment>
+        <rdfs:comment xml:lang="en">For time transitions with a runtime value: the data field of the subject that holds the duration, frequency or deadline (for a field inside a complex type the data property of that component; hasRuntimeTimeValue keeps the full path).</rdfs:comment>
     </owl:ObjectProperty>
     
 
@@ -547,6 +580,24 @@ a subject containing can be specified to implement all abstract behavior definit
     
 
 
+    <!-- http://www.imi.kit.edu/abstract-pass-ont#hasDeadline -->
+
+    <owl:DatatypeProperty rdf:about="http://www.imi.kit.edu/abstract-pass-ont#hasDeadline">
+        <rdfs:subPropertyOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#ALPSDataProperty"/>
+        <rdfs:domain rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#DeadlineTimerTransitionCondition"/>
+        <rdfs:range>
+            <rdfs:Datatype>
+                <owl:unionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.w3.org/2001/XMLSchema#date"/>
+                    <rdf:Description rdf:about="http://www.w3.org/2001/XMLSchema#dateTime"/>
+                </owl:unionOf>
+            </rdfs:Datatype>
+        </rdfs:range>
+        <rdfs:comment xml:lang="en">The point in time at which a deadline timer transition fires: a date (xsd:date) or a date with a time (xsd:dateTime). Absent if the deadline is determined at runtime (see RuntimeDeterminedTimeTransitionCondition).</rdfs:comment>
+    </owl:DatatypeProperty>
+    
+
+
     <!-- http://www.imi.kit.edu/abstract-pass-ont#hasExecutionCostPerHour -->
 
     <owl:DatatypeProperty rdf:about="http://www.imi.kit.edu/abstract-pass-ont#hasExecutionCostPerHour">
@@ -624,6 +675,17 @@ a subject containing can be specified to implement all abstract behavior definit
     <owl:DatatypeProperty rdf:about="http://www.imi.kit.edu/abstract-pass-ont#hasRelative2D_Width">
         <rdfs:subPropertyOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#hasSimpleRelative2DVisualisationDataProperty"/>
         <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#double"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.imi.kit.edu/abstract-pass-ont#hasRuntimeTimeValue -->
+
+    <owl:DatatypeProperty rdf:about="http://www.imi.kit.edu/abstract-pass-ont#hasRuntimeTimeValue">
+        <rdfs:subPropertyOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#ALPSDataProperty"/>
+        <rdfs:domain rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#RuntimeDeterminedTimeTransitionCondition"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:comment xml:lang="en">Name or description of the runtime value that determines the duration, frequency or deadline of a time transition, e.g. a data field or the message the value comes from. Informal text; a link to a data field may be added in addition.</rdfs:comment>
     </owl:DatatypeProperty>
     
 
@@ -991,7 +1053,14 @@ a subject containing can be specified to implement all abstract behavior definit
 
     <!-- http://www.i2pm.net/standard-pass-ont#MessageSpecification -->
 
-    <owl:Class rdf:about="http://www.i2pm.net/standard-pass-ont#MessageSpecification"/>
+    <owl:Class rdf:about="http://www.i2pm.net/standard-pass-ont#MessageSpecification">
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#implements"/>
+                <owl:allValuesFrom rdf:resource="http://www.i2pm.net/standard-pass-ont#MessageSpecification"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
     
 
 
@@ -1106,6 +1175,24 @@ a subject containing can be specified to implement all abstract behavior definit
     <!-- http://www.i2pm.net/standard-pass-ont#TimeTransition -->
 
     <owl:Class rdf:about="http://www.i2pm.net/standard-pass-ont#TimeTransition"/>
+    
+
+
+    <!-- http://www.i2pm.net/standard-pass-ont#TimeTransitionCondition -->
+
+    <owl:Class rdf:about="http://www.i2pm.net/standard-pass-ont#TimeTransitionCondition"/>
+    
+
+
+    <!-- http://www.i2pm.net/standard-pass-ont#TimerTransition -->
+
+    <owl:Class rdf:about="http://www.i2pm.net/standard-pass-ont#TimerTransition"/>
+    
+
+
+    <!-- http://www.i2pm.net/standard-pass-ont#TimerTransitionCondition -->
+
+    <owl:Class rdf:about="http://www.i2pm.net/standard-pass-ont#TimerTransitionCondition"/>
     
 
 
@@ -1403,6 +1490,24 @@ A Communication Restriction defines that no communication is allowed between the
     
 
 
+    <!-- http://www.imi.kit.edu/abstract-pass-ont#DeadlineTimerTransition -->
+
+    <owl:Class rdf:about="http://www.imi.kit.edu/abstract-pass-ont#DeadlineTimerTransition">
+        <rdfs:subClassOf rdf:resource="http://www.i2pm.net/standard-pass-ont#TimerTransition"/>
+        <rdfs:comment xml:lang="en">A time transition that fires when a point in time (a deadline: date, optionally with time) is reached, independent of when the state it leaves was entered. If the deadline has already passed when the state is entered, it fires immediately.</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.imi.kit.edu/abstract-pass-ont#DeadlineTimerTransitionCondition -->
+
+    <owl:Class rdf:about="http://www.imi.kit.edu/abstract-pass-ont#DeadlineTimerTransitionCondition">
+        <rdfs:subClassOf rdf:resource="http://www.i2pm.net/standard-pass-ont#TimerTransitionCondition"/>
+        <rdfs:comment xml:lang="en">The condition of a deadline timer transition: the deadline (hasDeadline) is reached.</rdfs:comment>
+    </owl:Class>
+    
+
+
     <!-- http://www.imi.kit.edu/abstract-pass-ont#DefinedPOLState -->
 
     <owl:Class rdf:about="http://www.imi.kit.edu/abstract-pass-ont#DefinedPOLState">
@@ -1587,6 +1692,26 @@ If an finalized message connection is used on a subject no other normal or abstr
         <rdfs:comment xml:lang="en">A guard receive is a special receive state on an extension-(guard)-layer with higher priority.
 
 This type of state can be executed as soon as the according exit condition (usually the reception of a guard message) is true (in the inbox).</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandlingStrategy -->
+
+    <owl:Class rdf:about="http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandlingStrategy">
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:oneOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandling-Drop"/>
+                    <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandling-Keep"/>
+                </owl:oneOf>
+            </owl:Class>
+        </owl:equivalentClass>
+        <rdfs:subClassOf rdf:resource="http://www.i2pm.net/standard-pass-ont#BehaviorDescribingComponent"/>
+        <rdfs:comment xml:lang="en">How a guard behavior that guards only individual states handles a message that would trigger it (the message of its guard receive state) while the subject is in a state that the guard does not guard.
+
+InactiveGuardTriggerHandling-Drop - the message is discarded.
+InactiveGuardTriggerHandling-Keep - the message stays in the input pool and triggers the guard as soon as the subject is in a guarded state again.</rdfs:comment>
     </owl:Class>
     
 
@@ -1782,8 +1907,7 @@ This type of state can be executed as soon as the according exit condition (usua
         <rdfs:subClassOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#PrecedenceTransitionType"/>
         <rdfs:comment xml:lang="en">MUST-COME-BEFORE
 
-An Abstract Transtion that denotes that before the target state of this transtion must come the origin state. But the origin state does not force one to visit the target state.
-Weaker than Trigger Transtion.</rdfs:comment>
+An Abstract Transtion that denotes that before the target state of this transtion must come the origin state. But the origin state does not force one to visit the target state.</rdfs:comment>
     </owl:Class>
     
 
@@ -1804,8 +1928,7 @@ Weaker than Trigger Transtion.</rdfs:comment>
         <rdfs:subClassOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#PrecedenceTransitionType"/>
         <rdfs:comment xml:lang="en">MUST-COME-BEFORE
 
-An Abstract Transtion that denotes that before the target state of this transtion must come the origin state. But the origin state does not force one to visit the target state.
-Weaker than Trigger Transtion.</rdfs:comment>
+An Abstract Transtion that denotes that before the target state of this transtion must come the origin state. But the origin state does not force one to visit the target state.</rdfs:comment>
     </owl:Class>
     
 
@@ -1817,8 +1940,7 @@ Weaker than Trigger Transtion.</rdfs:comment>
         <rdfs:subClassOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#PrecedenceTransitionType"/>
         <rdfs:comment xml:lang="en">MUST-COME-BEFORE
 
-An Abstract Transtion that denotes that before the target state of this transtion must come the origin state. But the origin state does not force one to visit the target state.
-Weaker than Trigger Transtion.</rdfs:comment>
+An Abstract Transtion that denotes that before the target state of this transtion must come the origin state. But the origin state does not force one to visit the target state.</rdfs:comment>
     </owl:Class>
     
 
@@ -1827,6 +1949,15 @@ Weaker than Trigger Transtion.</rdfs:comment>
 
     <owl:Class rdf:about="http://www.imi.kit.edu/abstract-pass-ont#PrecedenceTransitionType">
         <rdfs:subClassOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#AbstractPASSTransition"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.imi.kit.edu/abstract-pass-ont#RuntimeDeterminedTimeTransitionCondition -->
+
+    <owl:Class rdf:about="http://www.imi.kit.edu/abstract-pass-ont#RuntimeDeterminedTimeTransitionCondition">
+        <rdfs:subClassOf rdf:resource="http://www.i2pm.net/standard-pass-ont#TimeTransitionCondition"/>
+        <rdfs:comment xml:lang="en">A time transition condition whose time value (duration, frequency or deadline) is not fixed in the model but determined at runtime, e.g. by a received message. It carries no literal time value; hasRuntimeTimeValue names the value. Used together with the specific condition type (e.g. DayTimeTimerTransitionCondition, DeadlineTimerTransitionCondition).</rdfs:comment>
     </owl:Class>
     
 
@@ -1991,7 +2122,7 @@ The target may also occur without the origin; ruling that out is the meaning of 
 
     <owl:Class rdf:about="http://www.imi.kit.edu/abstract-pass-ont#TriggerPOLTransition">
         <rdfs:subClassOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#POLTransition"/>
-        <rdfs:comment xml:lang="en">Declarative (ALPS) POL transition with the meaning of a TriggerTransitionType, applied to the lifecycle of the object: if the object was in the source state, it must also reach the target state; before the target state comes the source state.</rdfs:comment>
+        <rdfs:comment xml:lang="en">Declarative (ALPS) POL transition with the meaning of a TriggerTransitionType, applied to the lifecycle of the object: if the object was in the source state, it must also reach the target state. The object may also reach the target state without having been in the source state; ruling that out is the meaning of a PrecedencePOLTransition.</rdfs:comment>
     </owl:Class>
     
 
@@ -2061,6 +2192,35 @@ The target may also occur without the origin; ruling that out is the meaning of 
     <!-- 
     ///////////////////////////////////////////////////////////////////////////////////////
     //
+    // Individuals
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandling-Drop -->
+
+    <owl:NamedIndividual rdf:about="http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandling-Drop">
+        <rdf:type rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandlingStrategy"/>
+        <rdfs:comment xml:lang="en">A message that would trigger the guard while it is inactive is discarded.</rdfs:comment>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandling-Keep -->
+
+    <owl:NamedIndividual rdf:about="http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandling-Keep">
+        <rdf:type rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandlingStrategy"/>
+        <rdfs:comment xml:lang="en">A message that would trigger the guard while it is inactive stays in the input pool and triggers the guard as soon as the subject is in a guarded state again.</rdfs:comment>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
     // General axioms
     //
     ///////////////////////////////////////////////////////////////////////////////////////
@@ -2082,6 +2242,13 @@ The target may also occur without the origin; ruling that out is the meaning of 
             <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#DefinedPOLState"/>
             <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#POLStateGroup"/>
         </owl:members>
+    </rdf:Description>
+    <rdf:Description>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#AllDifferent"/>
+        <owl:distinctMembers rdf:parseType="Collection">
+            <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandling-Drop"/>
+            <rdf:Description rdf:about="http://www.imi.kit.edu/abstract-pass-ont#InactiveGuardTriggerHandling-Keep"/>
+        </owl:distinctMembers>
     </rdf:Description>
 </rdf:RDF>
 

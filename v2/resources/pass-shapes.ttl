@@ -1,4 +1,4 @@
-# SHACL shapes for PASS models (Standard PASS 1.1.0 and ALPS 0.9.0), used by alps.java.api for the STRUCTURE
+# SHACL shapes for PASS models (Standard PASS 1.1.0 and ALPS 0.9.1), used by alps.java.api for the STRUCTURE
 # checks of validation.
 #
 # The shapes follow the restrictions of the ontologies, but read them strictly (closed world): a missing value is

@@ -7,6 +7,14 @@ Added:
 - The ALPS ontology has the property `additionalGuardsAllowed` (true or false, default true) for states, behaviors and
   subjects: with false, a specification forbids an implementing model to add guards that can interrupt them. The
   constant is `Alps.additionalGuardsAllowed`.
+- The bundled ALPS ontology is version 0.9.1 (so far 0.9.0): `implements` also for messages, POL states and POL
+  transitions; deadline timer transitions and time values determined at runtime; `hasInactiveGuardTriggerHandling` for guards of
+  individual states. The new terms are constants; there are no typed accessors for them yet.
+
+Changed:
+
+- The descriptions of the trigger transitions in the ALPS ontology no longer say that the origin must come before the
+  target; that is the meaning of the precedence transitions, which are no longer called weaker than a trigger.
 
 Fixed:
 
