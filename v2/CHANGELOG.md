@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Added:
+
+- The ALPS ontology has the property `additionalGuardsAllowed` (true or false, default true) for states, behaviors and
+  subjects: with false, a specification forbids an implementing model to add guards that can interrupt them. The
+  constant is `Alps.additionalGuardsAllowed`.
+
 Fixed:
 
 - A behavior that is listed both in an extension and in the subject it extends (as the Visio add-in writes it, for tools

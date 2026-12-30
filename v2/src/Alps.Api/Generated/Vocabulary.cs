@@ -808,16 +808,16 @@ namespace Alps.Api
         /// <summary><c>SystemInterfaceSubject</c></summary>
         public const string SystemInterfaceSubject = "http://www.imi.kit.edu/abstract-pass-ont#SystemInterfaceSubject";
 
-        /// <summary>A MUST-COME-BEFORE B AND IF A THAN B MUST COME An abstract transition Arc, that denotes that a target state must also be visited IF the origin State was executed.</summary>
+        /// <summary>IF A THEN B MUST COME An abstract transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed.</summary>
         public const string TriggerDoTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerDoTransition";
 
         /// <summary>Declarative (ALPS) POL transition with the meaning of a TriggerTransitionType, applied to the lifecycle of the object: if the object was in the source state, it must also reach the target state; be...</summary>
         public const string TriggerPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerPOLTransition";
 
-        /// <summary>A MUST-COME-BEFORE B AND IF A THAN B MUST COME An abstract receive transition arc, that denotes that a target state must also be visited IF the origin State was executed.</summary>
+        /// <summary>IF A THEN B MUST COME An abstract receive transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed.</summary>
         public const string TriggerReceiveTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerReceiveTransition";
 
-        /// <summary>A MUST-COME-BEFORE B AND IF A THAN B MUST COME An abstract send transition arc, that denotes that a target state must also be visited IF the origin State was executed.</summary>
+        /// <summary>IF A THEN B MUST COME An abstract send transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed.</summary>
         public const string TriggerSendTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerSendTransition";
 
         /// <summary><c>TriggerTransitionType</c></summary>
@@ -895,6 +895,9 @@ namespace Alps.Api
 
         /// <summary><c>abstractLayerDataPropertie</c></summary>
         public const string abstractLayerDataPropertie = "http://www.imi.kit.edu/abstract-pass-ont#abstractLayerDataPropertie";
+
+        /// <summary>Denotes whether an implementing model may add guards that can interrupt the implementation of this state, behavior or subject.</summary>
+        public const string additionalGuardsAllowed = "http://www.imi.kit.edu/abstract-pass-ont#additionalGuardsAllowed";
 
         /// <summary><c>ALPSDataProperty</c></summary>
         public const string ALPSDataProperty = "http://www.imi.kit.edu/abstract-pass-ont#ALPSDataProperty";
@@ -1253,16 +1256,16 @@ namespace Alps.Api
         /// <summary><c>SystemInterfaceSubject</c></summary>
         public const string SystemInterfaceSubject = "http://www.imi.kit.edu/abstract-pass-ont#SystemInterfaceSubject";
 
-        /// <summary>A MUST-COME-BEFORE B AND IF A THAN B MUST COME An abstract transition Arc, that denotes that a target state must also be visited IF the origin State was executed.</summary>
+        /// <summary>IF A THEN B MUST COME An abstract transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed.</summary>
         public const string TriggerDoTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerDoTransition";
 
         /// <summary>Declarative (ALPS) POL transition with the meaning of a TriggerTransitionType, applied to the lifecycle of the object: if the object was in the source state, it must also reach the target state; be...</summary>
         public const string TriggerPOLTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerPOLTransition";
 
-        /// <summary>A MUST-COME-BEFORE B AND IF A THAN B MUST COME An abstract receive transition arc, that denotes that a target state must also be visited IF the origin State was executed.</summary>
+        /// <summary>IF A THEN B MUST COME An abstract receive transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed.</summary>
         public const string TriggerReceiveTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerReceiveTransition";
 
-        /// <summary>A MUST-COME-BEFORE B AND IF A THAN B MUST COME An abstract send transition arc, that denotes that a target state must also be visited IF the origin State was executed.</summary>
+        /// <summary>IF A THEN B MUST COME An abstract send transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed.</summary>
         public const string TriggerSendTransition = "http://www.imi.kit.edu/abstract-pass-ont#TriggerSendTransition";
 
         /// <summary><c>TriggerTransitionType</c></summary>
@@ -1340,6 +1343,9 @@ namespace Alps.Api
 
         /// <summary><c>abstractLayerDataPropertie</c></summary>
         public const string abstractLayerDataPropertie = "http://www.imi.kit.edu/abstract-pass-ont#abstractLayerDataPropertie";
+
+        /// <summary>Denotes whether an implementing model may add guards that can interrupt the implementation of this state, behavior or subject.</summary>
+        public const string additionalGuardsAllowed = "http://www.imi.kit.edu/abstract-pass-ont#additionalGuardsAllowed";
 
         /// <summary><c>ALPSDataProperty</c></summary>
         public const string ALPSDataProperty = "http://www.imi.kit.edu/abstract-pass-ont#ALPSDataProperty";

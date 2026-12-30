@@ -499,6 +499,26 @@ a subject containing can be specified to implement all abstract behavior definit
     
 
 
+    <!-- http://www.imi.kit.edu/abstract-pass-ont#additionalGuardsAllowed -->
+
+    <owl:DatatypeProperty rdf:about="http://www.imi.kit.edu/abstract-pass-ont#additionalGuardsAllowed">
+        <rdfs:subPropertyOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#abstractLayerDataPropertie"/>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain>
+            <owl:Class>
+                <owl:unionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#State"/>
+                    <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#SubjectBehavior"/>
+                    <rdf:Description rdf:about="http://www.i2pm.net/standard-pass-ont#Subject"/>
+                </owl:unionOf>
+            </owl:Class>
+        </rdfs:domain>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#boolean"/>
+        <rdfs:comment xml:lang="en">Denotes whether an implementing model may add guards that can interrupt the implementation of this state, behavior or subject. False means that only the guards of the specification may interrupt it; this also excludes additional guards that always return to the interrupted state. False on a behavior or subject applies to everything in it. The default is true. The use of this property has no effect on an implementation layer.</rdfs:comment>
+    </owl:DatatypeProperty>
+    
+
+
     <!-- http://www.imi.kit.edu/abstract-pass-ont#cycleAllowed -->
 
     <owl:DatatypeProperty rdf:about="http://www.imi.kit.edu/abstract-pass-ont#cycleAllowed">
@@ -1959,12 +1979,10 @@ Idea if the place is supposed to be left empty</rdfs:comment>
     <owl:Class rdf:about="http://www.imi.kit.edu/abstract-pass-ont#TriggerDoTransition">
         <rdfs:subClassOf rdf:resource="http://www.i2pm.net/standard-pass-ont#DoTransition"/>
         <rdfs:subClassOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#TriggerTransitionType"/>
-        <rdfs:comment xml:lang="en">A MUST-COME-BEFORE B AND
-IF A THAN B MUST COME
+        <rdfs:comment xml:lang="en">IF A THEN B MUST COME
 
-An abstract transition Arc, that denotes that a target state must also be visited IF the origin State was executed. It cannot be avoided.
-Also the other way around.
-At the same time it denotes: bevor the target state/stategroup there must come the origin state or state group.</rdfs:comment>
+An abstract transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed. It cannot be avoided.
+The target may also occur without the origin; ruling that out is the meaning of a Precedence Transition.</rdfs:comment>
     </owl:Class>
     
 
@@ -1983,12 +2001,10 @@ At the same time it denotes: bevor the target state/stategroup there must come t
     <owl:Class rdf:about="http://www.imi.kit.edu/abstract-pass-ont#TriggerReceiveTransition">
         <rdfs:subClassOf rdf:resource="http://www.i2pm.net/standard-pass-ont#ReceiveTransition"/>
         <rdfs:subClassOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#TriggerTransitionType"/>
-        <rdfs:comment>A MUST-COME-BEFORE B AND
-IF A THAN B MUST COME
+        <rdfs:comment>IF A THEN B MUST COME
 
-An abstract receive transition arc, that denotes that a target state must also be visited IF the origin State was executed. It cannot be avoided.
-Also the other way around.
-At the same time it denotes: bevor the target state/stategroup there must come the origin state or state group.</rdfs:comment>
+An abstract receive transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed. It cannot be avoided.
+The target may also occur without the origin; ruling that out is the meaning of a Precedence Transition.</rdfs:comment>
     </owl:Class>
     
 
@@ -1998,12 +2014,10 @@ At the same time it denotes: bevor the target state/stategroup there must come t
     <owl:Class rdf:about="http://www.imi.kit.edu/abstract-pass-ont#TriggerSendTransition">
         <rdfs:subClassOf rdf:resource="http://www.i2pm.net/standard-pass-ont#SendTransition"/>
         <rdfs:subClassOf rdf:resource="http://www.imi.kit.edu/abstract-pass-ont#TriggerTransitionType"/>
-        <rdfs:comment>A MUST-COME-BEFORE B AND
-IF A THAN B MUST COME
+        <rdfs:comment>IF A THEN B MUST COME
 
-An abstract send transition arc, that denotes that a target state must also be visited IF the origin State was executed. It cannot be avoided.
-Also the other way around.
-At the same time it denotes: bevor the target state/stategroup there must come the origin state or state group.</rdfs:comment>
+An abstract send transition arc that denotes that the target state or state group must also be visited IF the origin state or state group was executed. It cannot be avoided.
+The target may also occur without the origin; ruling that out is the meaning of a Precedence Transition.</rdfs:comment>
     </owl:Class>
     
 
