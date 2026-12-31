@@ -4,6 +4,9 @@
 
 Added:
 
+- `ModelVerifier` (namespace `Alps.Api.Verification`) checks whether a model keeps the rules of the abstract model (the
+  specification) it implements, with a report as text and JSON. Experimental, like the Java module alps-verification it
+  follows (0.1.0-SNAPSHOT); without a command line.
 - The ALPS ontology has the property `additionalGuardsAllowed` (true or false, default true) for states, behaviors and
   subjects: with false, a specification forbids an implementing model to add guards that can interrupt them. The
   constant is `Alps.additionalGuardsAllowed`.

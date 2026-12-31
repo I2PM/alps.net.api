@@ -189,6 +189,31 @@ an `IOException`, leaving the file as it was. All models seen so far meet this.
 The C# library has no command line. To convert files or print their hashes, use the command line of the Java, Python,
 TypeScript or Rust library, or do it in code as above.
 
+## Does a model implement its specification?
+
+`ModelVerifier` (namespace `Alps.Api.Verification`) checks whether a model keeps the rules of the abstract model (the
+specification) it implements. It is experimental, like the Java module alps-verification it follows (0.1.0-SNAPSHOT, not
+released yet), and gives the same results and texts on the shared cases of alps.conformance.
+
+```csharp
+var specification = ModelVerifier.Choose(PassDocument.Open("specification.owl"));
+var implementation = ModelVerifier.Choose(PassDocument.Open("implementation.owl"));
+var report = ModelVerifier.Verify(specification, implementation);   // or with Mode.Strict
+Console.WriteLine(report);                                          // or report.ToJson(), report.Result, report.Findings
+```
+
+What implements what is taken only from `abstract-pass-ont:implements` (for messages also from `rdfs:subClassOf`), never
+guessed from names. Every finding names its rule (such as `B5`), the elements in both models and, for behavior, an example
+run. The result is valid, not valid or not fully checked; it is never valid if something was skipped. With `Mode.OpenWorld`
+(the default) unknown things give a warning, with `Mode.Strict` an error.
+
+- If a file holds several models, `Choose(document, name)` takes the one with this IRI, ID or label.
+- All extension layers apply together; `without: new[] { "layer" }` leaves layers out.
+- If the specification implements another one, give both to `VerifyAll`: every pair gets its own report.
+
+Its `Severity` is again a type of its own; see above for the alias. There is no command line for it in C#; the Java module
+has one.
+
 ## Files, and other places
 
 `PassDocument.Open` opens a model from the place where it is stored, and `Save()` writes it back there:

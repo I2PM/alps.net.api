@@ -415,6 +415,13 @@ namespace Alps.Api
         /// </exception>
         public string ContentHash() => CanonicalTurtle.Sha256(Serialize(RdfFormat.CanonicalTurtle));
 
+        /// <summary>The statements with links in both directions, as <see cref="Serialize"/> writes them by default.</summary>
+        internal IReadOnlyList<RdfTriple> StatementsInBothDirections() => Hierarchy.WithInverseLinks(raw, Hierarchy).Triples;
+
+        /// <summary>A new document with these statements (for changed copies of a document).</summary>
+        internal static PassDocument FromStatements(IEnumerable<RdfTriple> statements, string baseIri) =>
+            new PassDocument(new PassGraph(statements), baseIri);
+
         /// <summary>The default save statements as canonical terms (for <see cref="PassMerge"/>).</summary>
         internal List<CanonicalTurtle.Terms> CanonicalTerms() =>
             CanonicalTurtle.StatementTerms(Hierarchy.WithInverseLinks(raw, Hierarchy));
