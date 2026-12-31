@@ -76,6 +76,7 @@ namespace Alps.Api.Internal
                 {
                     v.Structure();
                     v.UnknownClasses();
+                    v.IgnoredNumbers();
                 }
                 if (options.Runs(Check.Contradictions)) v.Contradictions();
                 if (options.Runs(Check.LinkTypes)) v.LinkTypes();
@@ -162,6 +163,50 @@ namespace Alps.Api.Internal
                     + $" is typed {Text.JenaLocalName(q.Object.Value)}, which Standard PASS 1.1.0 and ALPS 0.9.1 do not define (in the"
                     + $" namespace <{Text.JenaNamespace(q.Object.Value)}>)");
             }
+        }
+
+        /// <summary>
+        /// Values that should be a number but are read as none, so that nobody loses a priority without noticing. The
+        /// Visio stencils write <c>*</c> for "unlimited", which is fine as a maximum or an upper bound.
+        /// </summary>
+        private void IgnoredNumbers()
+        {
+            foreach (var e in doc.Elements())
+            {
+                switch (e)
+                {
+                    case ModelLayer _:
+                    case SubjectBehavior _:
+                    case Transition _:
+                        CheckNumber(e, StandardPass.hasPriorityNumber, false);
+                        break;
+                    case Subject _:
+                        CheckNumber(e, StandardPass.hasMaximumSubjectInstanceRestriction, true);
+                        break;
+                    case TransitionCondition _:
+                        CheckNumber(e, StandardPass.hasMultiSendLowerBound, false);
+                        CheckNumber(e, StandardPass.hasMultiSendUpperBound, true);
+                        CheckNumber(e, StandardPass.hasMultiReceiveLowerBound, false);
+                        CheckNumber(e, StandardPass.hasMultiReceiveUpperBound, true);
+                        break;
+                }
+            }
+        }
+
+        private void CheckNumber(PassElement e, string property, bool unlimitedAllowed)
+        {
+            if (e.IntegerOf(property) != null || (unlimitedAllowed && e.IsUnlimited(property))) return;
+            var text = e.StringOf(property);
+            var value = $"\"{text}\"";
+            if (text == null) // no literal: a link, or nothing at all
+            {
+                var links = graph.Objects(e.Node, RdfTerm.Iri(property)).ToList();
+                if (links.Count == 0) return;
+                var iri = links.Where(o => o.IsIri).Select(o => o.Value).OrderBy(v => v, StringComparer.Ordinal).FirstOrDefault();
+                value = iri == null ? "a blank node" : $"<{iri}>";
+            }
+            Report(Check.Structure, "ignored-number", Severity.Warning, e, $"{Text.JenaLocalName(property)} is ignored: {value}"
+                + " is not a whole number in the digits 0-9 that fits into 32 bits");
         }
 
         // ---------------------------------------------------------------- CONTRADICTIONS

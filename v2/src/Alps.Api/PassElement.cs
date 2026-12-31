@@ -223,6 +223,9 @@ namespace Alps.Api
                 && n >= int.MinValue && n <= int.MaxValue ? (int)n : (int?)null;
         }
 
+        /// <summary>Whether the value is <c>*</c>, with white space around it as for a number.</summary>
+        internal bool IsUnlimited(string prop) => StringOf(prop) is { } text && Internal.Text.JsTrim(text) == "*";
+
         internal K KindOf<K>(IReadOnlyList<KeyValuePair<K, string>> table, K fallback)
         {
             foreach (var pair in table)
